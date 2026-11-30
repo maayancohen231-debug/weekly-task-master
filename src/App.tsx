@@ -220,8 +220,7 @@ export default function App() {
 // ── Planner — all hooks live here ────────────────────────────────────────────
 
 function Planner({ onNavigateAcademic, onNavigateGantt }: { onNavigateAcademic: () => void; onNavigateGantt: () => void }) {
-  const [weekStart, setWeekStart] = useState(() => getWeekSunday(new Date()));
-  const weekKey = useMemo(() => getWeekKey(weekStart), [weekStart]);
+  const [weekStartRaw, setWeekStart] = useState(() => getWeekSunday(new Date()));
 
   // "Today" was previously frozen at mount (useMemo with no real time
   // dependency), so a tab left open across midnight kept highlighting
@@ -232,6 +231,17 @@ function Planner({ onNavigateAcademic, onNavigateGantt }: { onNavigateAcademic: 
     const id = setInterval(() => setNow(new Date()), 60_000);
     return () => clearInterval(id);
   }, []);
+
+  // The stored week start is a fixed instant (Sunday 00:00 in the timezone the
+  // app had then). If the computer's timezone changes while the app is open
+  // (e.g. flying from Israel to Italy), that instant reads as Saturday 23:00
+  // and every column shifts by a day. Re-snap it to the local Sunday; `now`
+  // ticks every minute, so this catches a timezone change without a reload.
+  const snappedWeekStart = getWeekSunday(new Date(weekStartRaw.getTime() + 2 * 86_400_000));
+  const weekStartRef = useRef(snappedWeekStart);
+  if (weekStartRef.current.getTime() !== snappedWeekStart.getTime()) weekStartRef.current = snappedWeekStart;
+  const weekStart = weekStartRef.current;
+  const weekKey = useMemo(() => getWeekKey(weekStart), [weekStart]);
 
   const currentWeekSunday = useMemo(() => getWeekSunday(now), [now]);
   const isCurrentWeek = weekStart.getTime() === currentWeekSunday.getTime();
