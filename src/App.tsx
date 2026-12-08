@@ -1685,7 +1685,7 @@ function Planner({ onNavigateAcademic, onNavigateGantt }: { onNavigateAcademic: 
             <button
               onClick={() => setShowBrief(true)}
               className="flex items-center gap-1.5 h-9 px-3 text-[13px] font-medium text-foreground/85 bg-muted hover:bg-accent rounded-xl transition-base"
-              title="סיכום בוקר: משימות פתוחות, מיילים שמחכים לתשובה ופגישות שלא ביומן"
+              title="סיכום בוקר: משימות פתוחות"
             >
               <Sun size={14} />
               <span>Morning summary</span>
