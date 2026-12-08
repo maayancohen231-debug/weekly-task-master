@@ -125,6 +125,18 @@ export function WeekCalendarGrid({
     return () => clearInterval(interval);
   }, []);
   const nowTop = useMemo(() => nowIndicatorTop(pxPerMinute), [pxPerMinute, nowTick]);
+  // Open at the current hour (an hour of context above it), like Google
+  // Calendar, instead of always at 06:00 (R-1302). Once per mount and view.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const scrolledFor = useRef('');
+  useEffect(() => {
+    const key = `${days.length}`;
+    if (!scrollRef.current || scrolledFor.current === key) return;
+    scrolledFor.current = key;
+    const now = new Date();
+    const hour = now.getHours() >= GRID_START_HOUR && now.getHours() < GRID_END_HOUR ? now.getHours() + now.getMinutes() / 60 - 1 : 8;
+    scrollRef.current.scrollTop = Math.max(0, (hour - GRID_START_HOUR) * pxPerHour);
+  }, [days.length, pxPerHour]);
   const slotHeight = SLOT_MINUTES * pxPerMinute;
   const columnHeight = (GRID_END_HOUR - GRID_START_HOUR) * 60 * pxPerMinute;
   // A week's worth of narrow columns needs a wide scroll surface; a single
@@ -200,7 +212,7 @@ export function WeekCalendarGrid({
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto overflow-x-auto scroll-thin">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto overflow-x-auto scroll-thin">
         <div className="flex" style={{ minWidth: gridMinWidth }}>
           {/* Hour axis gutter */}
           <div className="w-14 shrink-0 sticky left-0 bg-card z-10 border-r border-border/40">

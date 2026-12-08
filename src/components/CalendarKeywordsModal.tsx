@@ -27,7 +27,7 @@ export function CalendarKeywordsModal({ calendars, learnedKeywords, onAdd, onRem
   const entries = Object.entries(learnedKeywords).sort(([a], [b]) => a.localeCompare(b));
 
   return (
-    <div className="fixed inset-0 z-[100] bg-black/30 flex items-center justify-center p-4">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-[100] bg-black/30 flex items-center justify-center p-4">
       <div ref={cardRef} className="bg-card rounded-2xl shadow-elevated w-full max-w-md max-h-[80vh] flex flex-col overflow-hidden">
         <div className="flex items-center gap-2 px-4 py-3 border-b border-border">
           <Tags size={14} className="text-primary" />

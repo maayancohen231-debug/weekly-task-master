@@ -49,7 +49,7 @@ export function MorningBrief({ tasksByWeek, onClose }: Props) {
   const dateLine = now.toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
-    <div className="fixed inset-0 z-[100] bg-black/30 flex items-center justify-center p-4" onClick={onClose}>
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-[100] bg-black/30 flex items-center justify-center p-4" onClick={onClose}>
       <div
         dir="rtl"
         onClick={e => e.stopPropagation()}

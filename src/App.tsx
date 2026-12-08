@@ -1480,6 +1480,33 @@ function Planner({ onNavigateAcademic, onNavigateGantt }: { onNavigateAcademic: 
     const d = new Date(prev); d.setDate(d.getDate() + dir * 7); return d;
   });
 
+  // Keyboard shortcuts like Google Calendar (R-1302): t = today, j/k or ←/→ =
+  // next/previous week (day in Day view), d = Day view, w = Week view,
+  // l = List. Ignored while typing in a box or with a modifier key held.
+  const shortcutsRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  shortcutsRef.current = (e: KeyboardEvent) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+    const el = e.target as HTMLElement | null;
+    if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+    if (document.querySelector('[role="dialog"]')) return;
+    const step = (dir: number) => (plannerView === 'day' ? navigateDay(dir) : navigateWeek(dir));
+    switch (e.key) {
+      case 't': case 'T': goToToday(); break;
+      case 'j': case 'J': case 'ArrowRight': step(1); break;
+      case 'k': case 'K': case 'ArrowLeft': step(-1); break;
+      case 'd': case 'D': switchToDayView(); break;
+      case 'w': case 'W': setPlannerView('calendar'); break;
+      case 'l': case 'L': setPlannerView('list'); break;
+      default: return;
+    }
+    e.preventDefault();
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => shortcutsRef.current(e);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   // ── Drag & drop: bank ↔ time grid ────────────────────────────────────────
 
   const handleDragStart = (e: DragStartEvent) => setActiveId(e.active.id as string);
@@ -1909,7 +1936,7 @@ function Planner({ onNavigateAcademic, onNavigateGantt }: { onNavigateAcademic: 
       </main>
 
       {cleanupSelection && (
-        <div className="fixed inset-0 z-[100] bg-black/30 flex items-center justify-center p-4">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-[100] bg-black/30 flex items-center justify-center p-4">
           <div ref={cleanupCardRef} className="bg-card rounded-2xl shadow-elevated w-full max-w-md max-h-[80vh] flex flex-col overflow-hidden">
             <div className="flex items-center gap-2 px-4 py-3 border-b border-border">
               <Eraser size={14} className="text-primary" />
