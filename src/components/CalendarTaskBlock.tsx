@@ -96,7 +96,8 @@ export function CalendarTaskBlock({
   // so the title keeps the room and the time is what gets cut first.
   const shortLines = Math.max(1, Math.floor((displayHeight - 6) / 15));
   const tallLines = Math.max(1, Math.floor((displayHeight - 14 - 16) / 15.6));
-  const clamp = (n: number): React.CSSProperties => ({ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: n, overflow: 'hidden' });
+  // Whole words only: in a narrow side-by-side block a long word is clipped, never split as "Mornin g".
+  const clamp = (n: number): React.CSSProperties => ({ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: n, overflow: 'hidden', overflowWrap: 'normal', wordBreak: 'normal' });
   // Clamped to 23:59 so a task whose stored duration already pushes past
   // midnight (old data from before resizing was capped, see handleResizeStart
   // below) can't display as "26:00" — minutesToTime has no day wraparound.
@@ -235,7 +236,7 @@ export function CalendarTaskBlock({
           past its own box and paints over whatever renders after it in the DOM. */}
       <div className="overflow-hidden h-full">
         {short ? (
-          <p dir="auto" style={clamp(shortLines)} className="text-[12px] leading-[1.25] break-words">
+          <p dir="auto" style={clamp(shortLines)} className="text-[12px] leading-[1.25]">
             {task.isDaily && <Repeat size={10} className="inline mr-1 -mt-0.5 opacity-60" />}
             {task.isWeekly && <Repeat1 size={10} className="inline mr-1 -mt-0.5 opacity-60" />}
             <span className={`font-medium ${task.content ? '' : 'italic opacity-60'}`}>{task.content || '(No title)'}</span>
@@ -243,7 +244,7 @@ export function CalendarTaskBlock({
           </p>
         ) : (
           <>
-            <p dir="auto" style={clamp(tallLines)} className={`text-[12px] font-medium leading-[1.3] break-words ${task.content ? '' : 'italic opacity-60'}`}>
+            <p dir="auto" style={clamp(tallLines)} className={`text-[12px] font-medium leading-[1.3] ${task.content ? '' : 'italic opacity-60'}`}>
               {task.isDaily && <Repeat size={10} className="inline mr-1 -mt-0.5 opacity-60" />}
               {task.isWeekly && <Repeat1 size={10} className="inline mr-1 -mt-0.5 opacity-60" />}
               {task.content || '(No title)'}

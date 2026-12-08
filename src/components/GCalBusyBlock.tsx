@@ -71,7 +71,8 @@ export function GCalBusyBlock({
   // See CalendarTaskBlock: as many title lines as the height holds (R-1302).
   const shortLines = Math.max(1, Math.floor((displayHeight - 6) / 15));
   const tallLines = Math.max(1, Math.floor((displayHeight - 14 - 16) / 15.6));
-  const clamp = (n: number): React.CSSProperties => ({ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: n, overflow: 'hidden' });
+  // Whole words only: in a narrow side-by-side block a long word is clipped, never split as "Mornin g".
+  const clamp = (n: number): React.CSSProperties => ({ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: n, overflow: 'hidden', overflowWrap: 'normal', wordBreak: 'normal' });
   const startLabel = formatEventTime(event.start);
   const rangeLabel = `${startLabel}–${formatEventTime(event.end)}`;
   // See CalendarTaskBlock: side-by-side overlapping blocks are narrower than
@@ -145,13 +146,13 @@ export function GCalBusyBlock({
       style={{ ...style, ...(isOverlay ? { backgroundColor: cat.bg, color: cat.fg } : {}) }}
     >
       {short ? (
-        <p dir="auto" style={clamp(shortLines)} className="text-[12px] leading-[1.25] break-words">
+        <p dir="auto" style={clamp(shortLines)} className="text-[12px] leading-[1.25]">
           <span className={`font-medium ${displayTitle ? '' : 'italic opacity-60'}`}>{displayTitle || '(No title)'}</span>
           {' '}<span className="whitespace-nowrap text-[11px] opacity-75">{startLabel}</span>
         </p>
       ) : (
         <>
-          <p dir="auto" style={clamp(tallLines)} className={`text-[12px] font-medium leading-[1.3] break-words ${displayTitle ? '' : 'italic opacity-60'}`}>{displayTitle || '(No title)'}</p>
+          <p dir="auto" style={clamp(tallLines)} className={`text-[12px] font-medium leading-[1.3] ${displayTitle ? '' : 'italic opacity-60'}`}>{displayTitle || '(No title)'}</p>
           <p className="mt-0.5 text-[11px] opacity-75 truncate">{rangeLabel}</p>
         </>
       )}

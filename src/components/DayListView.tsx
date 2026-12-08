@@ -221,7 +221,7 @@ export function DayListView({
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter}
       onDragStart={handleDragStart} onDragOver={handleDragOver} onDragEnd={handleDragEnd}>
-      <div className="w-[240px] shrink-0 flex flex-col gap-3 overflow-y-auto pb-2 scroll-thin">
+      <div className="order-2 md:order-none w-full md:w-[240px] shrink-0 flex flex-col gap-3 md:overflow-y-auto pb-2 scroll-thin">
         {sidebarBefore}
         <LibraryPanel
           libraryTasks={libraryTasks}
