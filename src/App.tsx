@@ -756,12 +756,10 @@ function Planner({ onNavigateAcademic, onNavigateGantt }: { onNavigateAcademic: 
   // Unscheduled, not-yet-done tasks (no startTime) — the task bank.
   const bankTasks = useMemo(() => tasks.filter(t => !t.startTime && t.status !== 'green'), [tasks]);
 
-  // In Day view the sidebar bank narrows to just the focused day's backlog —
-  // showing the full week's bank while looking at one day was more noise than help.
-  const bankTasksForPanel = useMemo(
-    () => plannerView === 'day' ? bankTasks.filter(t => t.dayId === selectedDayId) : bankTasks,
-    [bankTasks, plannerView, selectedDayId],
-  );
+  // The bank shows the whole week's backlog in every view. It used to narrow
+  // to the focused day in Day view, and tasks filed under another day looked
+  // as if they had vanished ("לאן נעלמו המשימות בבנק?", R-1302).
+  const bankTasksForPanel = bankTasks;
 
   // Scheduled tasks (have startTime), bucketed by day — isDaily tasks appear
   // in every day column with an independently-clickable status per day.
