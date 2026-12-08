@@ -8,6 +8,7 @@ import { PX_PER_MINUTE as BASE_PX_PER_MINUTE } from '@/lib/calendar-grid';
 import { usePortalPosition } from '@/lib/usePortalPosition';
 import { getDisplayTitle, getOwnOverride, setTitleOverride } from '@/lib/eventTitleOverrides';
 import { InvitePeopleButton } from './InvitePeopleButton';
+import { keepKeysInPopup } from '@/lib/keepKeysInPopup';
 
 const MIN_DURATION_MINUTES = 15;
 const RESIZE_SNAP_MINUTES = 15;
@@ -187,6 +188,7 @@ export function GCalBusyBlock({
       {renamePicker.pos && createPortal(
         <div
           ref={renamePicker.popRef}
+          onKeyDown={keepKeysInPopup}
           style={{ position: 'fixed', top: renamePicker.pos.top, right: renamePicker.pos.right }}
           className="z-[200] bg-card rounded-xl shadow-overlay border border-border p-2 flex flex-col gap-1.5 w-56"
           onClick={(e) => e.stopPropagation()}
@@ -215,6 +217,7 @@ export function GCalBusyBlock({
       {calendarPicker.pos && createPortal(
         <div
           ref={calendarPicker.popRef}
+          onKeyDown={keepKeysInPopup}
           style={{ position: 'fixed', top: calendarPicker.pos.top, right: calendarPicker.pos.right }}
           className="z-[200] bg-card rounded-xl shadow-overlay border border-border p-1.5 flex flex-col gap-0.5 min-w-[150px] max-h-56 overflow-y-auto scroll-thin"
           onClick={(e) => e.stopPropagation()}

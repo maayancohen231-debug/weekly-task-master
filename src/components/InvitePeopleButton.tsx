@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { UserPlus, X, Loader2 } from 'lucide-react';
 import { usePortalPosition } from '@/lib/usePortalPosition';
 import { fetchEventAttendees, setEventAttendees, type GCalAttendee } from '@/services/googleCalendar';
+import { keepKeysInPopup } from '@/lib/keepKeysInPopup';
 
 // Emails she has invited before, newest first — offered as autocomplete so
 // inviting the same few people again is a couple of keystrokes, not retyping.
@@ -104,6 +105,7 @@ export function InvitePeopleButton({ calendarId, eventId, className }: InvitePeo
       {picker.pos && createPortal(
         <div
           ref={picker.popRef}
+          onKeyDown={keepKeysInPopup}
           style={{ position: 'fixed', top: picker.pos.top, right: picker.pos.right }}
           className="z-[200] bg-card rounded-xl shadow-overlay border border-border p-2 flex flex-col gap-1.5 w-64"
           onClick={(e) => e.stopPropagation()}

@@ -9,6 +9,7 @@ import { PX_PER_MINUTE as BASE_PX_PER_MINUTE, timeToMinutes, minutesToTime } fro
 import { matchCalendarName, type GCalCalendar, type SyncedEventInfo } from '@/services/googleCalendar';
 import { usePortalPosition } from '@/lib/usePortalPosition';
 import { InvitePeopleButton } from './InvitePeopleButton';
+import { keepKeysInPopup } from '@/lib/keepKeysInPopup';
 
 const MIN_DURATION_MINUTES = 15;
 const RESIZE_SNAP_MINUTES = 15;
@@ -264,6 +265,7 @@ export function CalendarTaskBlock({
             {calendarPicker.pos && createPortal(
               <div
                 ref={calendarPicker.popRef}
+                onKeyDown={keepKeysInPopup}
                 style={{ position: 'fixed', top: calendarPicker.pos.top, right: calendarPicker.pos.right }}
                 className="z-[200] bg-card rounded-xl shadow-overlay border border-border p-1.5 flex flex-col gap-0.5 min-w-[150px] max-h-56 overflow-y-auto scroll-thin"
                 onClick={(e) => e.stopPropagation()}
@@ -323,6 +325,7 @@ export function CalendarTaskBlock({
       {showEditForm && onEdit && editPos && createPortal(
         <div
           ref={editFormRef}
+          onKeyDown={keepKeysInPopup}
           style={{ position: 'fixed', top: editPos.top, left: editPos.left, width: 240 }}
           className="z-[200] bg-card rounded-xl shadow-overlay border border-border p-2 flex flex-col gap-1.5"
           onClick={(e) => e.stopPropagation()}
