@@ -7,14 +7,14 @@ import {
   defaultDropAnimationSideEffects,
 } from '@dnd-kit/core';
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
-import { ChevronLeft, ChevronRight, GraduationCap, CalendarDays, Unlink, LayoutList, CalendarRange, Calendar, AlertTriangle, X, Eraser, Tags, Sun, MoreHorizontal, RotateCw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, GraduationCap, CalendarDays, Unlink, LayoutList, CalendarRange, Calendar, AlertTriangle, X, Eraser, Tags, Sun, MoreHorizontal, RotateCw, Languages } from 'lucide-react';
 import { AcademicBoard } from '@/components/AcademicBoard';
 import { GoalsGantt } from '@/components/GoalsGantt';
 import {
   isConfigured, isTokenValid, requestToken,
   refreshAccessToken, getStoredRefreshToken, clearAllTokens, connectPersistent,
   loadSyncedEvents, createCalendarEvent, updateCalendarEvent, deleteCalendarEvent, moveCalendarEvent,
-  saveSyncedEvent, fetchWeekEvents, fillTranslations, fetchCalendars, matchCalendarName, resolveLearnedOrRuleMatch,
+  saveSyncedEvent, renameCalendarEvent, fetchWeekEvents, fillTranslations, fetchCalendars, matchCalendarName, resolveLearnedOrRuleMatch,
   type SyncedEventInfo, type GCalBusyEvent, type GCalCalendar,
 } from '@/services/googleCalendar';
 import { WeekCalendarGrid } from '@/components/WeekCalendarGrid';
@@ -835,6 +835,8 @@ function Planner({ onNavigateAcademic, onNavigateGantt }: { onNavigateAcademic: 
     if (!calendarId) return;
     pendingSyncRef.current.add(syncKey);
     try {
+      // Titles in Google are always English (her rule): a Hebrew title is translated before it is written (R-1302).
+      content = await translateText(content);
       const startDateTime = formatLocalDateTime(weekStart, dayIndex, time);
       const existing = syncedEvents[syncKey];
       if (existing) {
@@ -1062,6 +1064,29 @@ function Planner({ onNavigateAcademic, onNavigateGantt }: { onNavigateAcademic: 
   // Deletes the real Google Calendar event behind a read-only "busy" block
   // (an event pulled straight from Google Calendar, not created by this app —
   // these previously had no delete affordance at all).
+  // R-1302: write the English title into Google itself for this week's Hebrew
+  // events that she organizes. Invitations from others and read-only work
+  // calendars are left alone; a repeating event is renamed once for the series.
+  const translateWeekTitlesInGoogle = useCallback(async () => {
+    const all = Object.values(busyEventsByDay).flat()
+      .filter(ev => ev.organizerSelf && !ev.readOnly && /[\u0590-\u05FF]/.test(ev.title));
+    const seen = new Set<string>();
+    const todo = all.filter(ev => { const k = `${ev.calendarId}|${ev.recurringEventId ?? ev.id}`; if (seen.has(k)) return false; seen.add(k); return true; });
+    if (todo.length === 0) { alert('אין השבוע אירועים בעברית שאת מארגנת.'); return; }
+    if (!confirm(`לכתוב שם באנגלית ב־${todo.length} אירועים של השבוע ביומן גוגל?\n(אירועים שהזמינו אותך אליהם לא משתנים)`)) return;
+    let ok = 0, failed = 0;
+    for (const ev of todo) {
+      try {
+        const en = ev.translatedTitle ?? await translateText(ev.title);
+        if (!en || /[\u0590-\u05FF]/.test(en)) { failed++; continue; }
+        await renameCalendarEvent(ev.calendarId, ev.recurringEventId ?? ev.id, en);
+        ok++;
+      } catch (err) { console.warn('[App] rename to English failed', ev.id, err); failed++; }
+    }
+    alert(failed ? `עודכנו ${ok}, לא הצליחו ${failed}.` : `עודכנו ${ok} אירועים.`);
+    window.location.reload();
+  }, [busyEventsByDay]);
+
   const deleteBusyEvent = useCallback((ev: GCalBusyEvent) => {
     if (!confirm(`Delete "${ev.title}" from Google Calendar? This can't be undone.`)) return;
     let removedFrom: string | null = null;
@@ -1802,6 +1827,11 @@ function Planner({ onNavigateAcademic, onNavigateGantt }: { onNavigateAcademic: 
                   {scheduledInViewedWeek.length > 0 && (
                     <button onClick={() => { setMoreOpen(false); openCleanup(); }} className="flex items-center gap-2 w-full min-h-[40px] px-3 text-[13px] text-left text-foreground/85 hover:bg-muted rounded-lg transition-base">
                       <Eraser size={14} /> Clean up week
+                    </button>
+                  )}
+                  {gcalConnected && (
+                    <button onClick={() => { setMoreOpen(false); translateWeekTitlesInGoogle(); }} className="flex items-center gap-2 w-full min-h-[40px] px-3 text-[13px] text-left text-foreground/85 hover:bg-muted rounded-lg transition-base">
+                      <Languages size={14} /> English titles in Google
                     </button>
                   )}
                   <button onClick={() => { setMoreOpen(false); onNavigateAcademic(); }} className="flex items-center gap-2 w-full min-h-[40px] px-3 text-[13px] text-left text-foreground/85 hover:bg-muted rounded-lg transition-base">

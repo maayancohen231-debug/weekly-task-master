@@ -54,6 +54,8 @@ export interface GCalBusyEvent {
   // shown under its category with a "Punct // " style prefix, never written to.
   readOnly?: boolean;
   titlePrefix?: string;
+  /** She organizes this event (so she may rename it in Google). */
+  organizerSelf?: boolean;
 }
 
 export interface GCalEventResult {
@@ -499,7 +501,7 @@ export async function fetchWeekEvents(timeMinISO: string, timeMaxISO: string, op
       // A busy week can hold more than one page of events on a single calendar
       // (the PUNCT calendar had 80+ in the week of 15.11 and the old 50 cap cut
       // off Thursday), so follow nextPageToken until the week is complete.
-      type RawEvent = { id: string; summary?: string; recurringEventId?: string; start?: { dateTime?: string; date?: string }; end?: { dateTime?: string; date?: string } };
+      type RawEvent = { id: string; summary?: string; recurringEventId?: string; organizer?: { self?: boolean }; start?: { dateTime?: string; date?: string }; end?: { dateTime?: string; date?: string } };
       const items: RawEvent[] = [];
       let pageToken: string | undefined;
       for (let page = 0; page < 10; page++) {
@@ -523,6 +525,7 @@ export async function fetchWeekEvents(timeMinISO: string, timeMaxISO: string, op
           calendarName: cal.summary,
           calendarColor: cal.backgroundColor,
           recurringEventId: ev.recurringEventId,
+          organizerSelf: !!ev.organizer?.self,
         }));
     })
   );
@@ -621,6 +624,14 @@ export async function updateCalendarEvent(
     body: JSON.stringify(body),
   });
   return res.json();
+}
+
+/** Change only an event's title in Google (R-1302: English titles in Google itself). */
+export async function renameCalendarEvent(calendarId: string, eventId: string, title: string): Promise<void> {
+  await gcalFetch(`/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ summary: title }),
+  });
 }
 
 /**
