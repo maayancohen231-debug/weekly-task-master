@@ -1550,6 +1550,8 @@ function Planner({ onNavigateAcademic, onNavigateGantt }: { onNavigateAcademic: 
     const lib = libraryTasks.find(lt => lt.id === aid);
     if (lib) {
       const slot = dropSlot;
+      const libCalendarId = lib.calendarId
+        ?? (lib.calendarName ? calendars.find(c => c.summary.toLowerCase().includes(lib.calendarName!.toLowerCase()))?.id : undefined);
       const newId = genId();
       setTasks(prev => [...prev, {
         id: newId, content: lib.content, originalText: lib.originalText,
@@ -1557,7 +1559,7 @@ function Planner({ onNavigateAcademic, onNavigateGantt }: { onNavigateAcademic: 
         dayId: slot?.dayId ?? DAY_IDS[0], isDaily: false, sortOrder: 0,
         startTime: slot?.time,
         durationMinutes: lib.durationMinutes,
-        calendarId: lib.calendarId,
+        calendarId: libCalendarId,
         // Dropped straight onto a grid slot == a plain calendar event, same as
         // the empty-slot quick-add path — not a to-do, so it shouldn't show up
         // in the Bank/List/Stats. A drop elsewhere (no slot) stays a real task.
@@ -1565,7 +1567,7 @@ function Planner({ onNavigateAcademic, onNavigateGantt }: { onNavigateAcademic: 
       }]);
       if (slot) {
         const dayIndex = DAYS.findIndex(d => d.id === slot.dayId);
-        syncTaskToCalendar(newId, lib.content, dayIndex, slot.time, lib.durationMinutes ?? 30, lib.calendarId);
+        syncTaskToCalendar(newId, lib.content, dayIndex, slot.time, lib.durationMinutes ?? 30, libCalendarId);
       }
       return;
     }
@@ -1620,7 +1622,7 @@ function Planner({ onNavigateAcademic, onNavigateGantt }: { onNavigateAcademic: 
       const dayIndex = DAYS.findIndex(d => d.id === dayId);
       syncTaskToCalendar(realAid, task.content, dayIndex, time, duration, task.calendarId);
     }
-  }, [libraryTasks, tasks, setTasks, removeSyncedEvents, syncTaskToCalendar, busyEventsByDay, scheduledTasksByDay, weekStart]);
+  }, [libraryTasks, calendars, tasks, setTasks, removeSyncedEvents, syncTaskToCalendar, busyEventsByDay, scheduledTasksByDay, weekStart]);
 
   const activeTask = useMemo(() => {
     if (!activeId) return null;

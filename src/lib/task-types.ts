@@ -44,6 +44,8 @@ export interface LibraryTask {
   startTime?: string; // "HH:mm", 24h
   durationMinutes?: number;
   calendarId?: string; // remembered calendar for repeat drags of this template
+  /** Calendar to use by NAME when no calendarId is remembered yet (R-1302 library import, e.g. "Fitness"). */
+  calendarName?: string;
 }
 
 /** A recurring daily goal — same goal every day of the week, marked done/not done per day. */
