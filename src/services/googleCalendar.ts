@@ -9,7 +9,7 @@
  * 4. Paste your Client ID below
  */
 
-import { translateText } from '@/lib/translate';
+import { translateText, getCachedTranslation } from '@/lib/translate';
 
 export const GOOGLE_CLIENT_ID = '45693353250-orevcu10pnhfg4nlbidmp1nlj8nmtoto.apps.googleusercontent.com';
 
@@ -433,6 +433,27 @@ export async function fetchCalendars(): Promise<GCalCalendar[]> {
   return (data.items ?? []) as GCalCalendar[];
 }
 
+// The calendar list rarely changes; reuse it for a few minutes instead of an extra round trip per week.
+let calendarsCache: { at: number; list: Promise<GCalCalendar[]> } | null = null;
+function cachedCalendars(): Promise<GCalCalendar[]> {
+  if (calendarsCache && Date.now() - calendarsCache.at < 10 * 60_000) return calendarsCache.list;
+  const list = fetchCalendars();
+  calendarsCache = { at: Date.now(), list };
+  list.catch(() => { calendarsCache = null; });
+  return list;
+}
+
+/** Translate the Hebrew titles that are not cached yet. Returns a new array (same order). */
+export async function fillTranslations(events: GCalBusyEvent[]): Promise<GCalBusyEvent[]> {
+  return Promise.all(events.map(async ev => {
+    if (ev.translatedTitle) return ev;
+    try {
+      const t = await translateText(ev.title);
+      return t && t !== ev.title ? { ...ev, translatedTitle: t } : ev;
+    } catch { return ev; }
+  }));
+}
+
 /**
  * Fetch existing events across every calendar the user has access to, within
  * a time range. Deliberately does NOT filter by `selected` — that flag is
@@ -442,7 +463,7 @@ export async function fetchCalendars(): Promise<GCalCalendar[]> {
  * which is exactly the kind of gap this planner exists to prevent.
  */
 export async function fetchWeekEvents(timeMinISO: string, timeMaxISO: string, opts: { translate?: boolean } = {}): Promise<GCalBusyEvent[]> {
-  const calendars = await fetchCalendars();
+  const calendars = await cachedCalendars();
 
   const results = await Promise.allSettled(
     calendars.map(async (cal) => {
@@ -502,20 +523,13 @@ export async function fetchWeekEvents(timeMinISO: string, timeMaxISO: string, op
     }
   }
 
-  // Fill in English translations for Hebrew titles pulled from her real
-  // calendars, so they read the same as titles created inside the app.
-  // translateText already no-ops (and stays fast) for a title that isn't
-  // Hebrew, so this is safe to run over every event unconditionally.
-  if (opts.translate !== false) await Promise.all(
-    events.map(async (ev) => {
-      try {
-        const translated = await translateText(ev.title);
-        if (translated && translated !== ev.title) ev.translatedTitle = translated;
-      } catch (err) {
-        console.warn('[googleCalendar] failed to translate event title:', ev.title, err);
-      }
-    })
-  );
+  // English titles: cached ones are applied at once; the rest only when asked (translate !== false),
+  // otherwise the caller shows the week first and fills them with fillTranslations().
+  for (const ev of events) {
+    const hit = getCachedTranslation(ev.title);
+    if (hit && hit !== ev.title) ev.translatedTitle = hit;
+  }
+  if (opts.translate !== false) return fillTranslations(events);
 
   return events;
 }

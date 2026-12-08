@@ -12,10 +12,38 @@ async function translateViaMyMemory(text: string): Promise<string> {
   }
 }
 
+// Translations are remembered (browser storage + in-flight dedupe), so moving between weeks
+// does not send every Hebrew calendar title to the server again.
+const CACHE_KEY = 'translate:cache:v1';
+let cache: Record<string, string> | null = null;
+const inFlight = new Map<string, Promise<string>>();
+function loadCache(): Record<string, string> {
+  if (cache) return cache;
+  try { cache = JSON.parse(localStorage.getItem(CACHE_KEY) ?? '{}') ?? {}; } catch { cache = {}; }
+  return cache!;
+}
+function remember(text: string, translated: string) {
+  const c = loadCache();
+  c[text] = translated;
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify(c)); } catch { /* storage full or blocked */ }
+}
+export function getCachedTranslation(text: string): string | undefined {
+  return loadCache()[text];
+}
+
 export async function translateText(text: string): Promise<string> {
   const isHebrew = /[֐-׿]/.test(text);
   if (!isHebrew) return text;
+  const hit = getCachedTranslation(text);
+  if (hit) return hit;
+  const pending = inFlight.get(text);
+  if (pending) return pending;
+  const p = translateUncached(text).then(t => { if (t && t !== text) remember(text, t); return t; }).finally(() => inFlight.delete(text));
+  inFlight.set(text, p);
+  return p;
+}
 
+async function translateUncached(text: string): Promise<string> {
   try {
     const res = await fetch('/api/translate', {
       method: 'POST',

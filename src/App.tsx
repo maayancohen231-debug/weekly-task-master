@@ -14,7 +14,7 @@ import {
   isConfigured, isTokenValid, requestToken,
   refreshAccessToken, getStoredRefreshToken, clearAllTokens, connectPersistent,
   loadSyncedEvents, createCalendarEvent, updateCalendarEvent, deleteCalendarEvent, moveCalendarEvent,
-  saveSyncedEvent, fetchWeekEvents, fetchCalendars, matchCalendarName, resolveLearnedOrRuleMatch,
+  saveSyncedEvent, fetchWeekEvents, fillTranslations, fetchCalendars, matchCalendarName, resolveLearnedOrRuleMatch,
   type SyncedEventInfo, type GCalBusyEvent, type GCalCalendar,
 } from '@/services/googleCalendar';
 import { WeekCalendarGrid } from '@/components/WeekCalendarGrid';
@@ -409,6 +409,7 @@ function Planner({ onNavigateAcademic, onNavigateGantt }: { onNavigateAcademic: 
 
   // Pull existing Google Calendar events for the visible week, bucketed by day.
   const busyFetchRef = useRef(0);
+  const weekEventsCacheRef = useRef(new Map<string, GCalBusyEvent[]>());
   const [busyReloadTick, setBusyReloadTick] = useState(0);
   useEffect(() => {
     if (!gcalConnected) { setBusyEventsByDay({}); return; }
@@ -428,24 +429,55 @@ function Planner({ onNavigateAcademic, onNavigateGantt }: { onNavigateAcademic: 
       return byDay;
     };
 
+    const rangeFor = (offsetWeeks: number) => {
+      const start = new Date(weekStart);
+      start.setDate(start.getDate() + offsetWeeks * 7);
+      const end = new Date(start);
+      end.setDate(end.getDate() + 7); // covers sun..sat
+      return [start.toISOString(), end.toISOString()] as const;
+    };
+    const key = (offsetWeeks: number) => rangeFor(offsetWeeks)[0];
+
+    // Show a week we already have at once (refreshed below), else clear the previous week's blocks.
+    const cached = weekEventsCacheRef.current.get(key(0));
+    setBusyEventsByDay(cached ? bucketByDay(cached) : {});
+
+    // Events first, English titles after: the week appears without waiting for translations.
+    const show = async (events: GCalBusyEvent[]) => {
+      if (busyFetchRef.current !== requestId) return;
+      weekEventsCacheRef.current.set(key(0), events);
+      setBusyEventsByDay(bucketByDay(events));
+      setGcalSyncError(null);
+      if (events.some(e => !e.translatedTitle && /[\u0590-\u05FF]/.test(e.title))) {
+        const done = await fillTranslations(events);
+        if (busyFetchRef.current !== requestId) return;
+        weekEventsCacheRef.current.set(key(0), done);
+        setBusyEventsByDay(bucketByDay(done));
+      }
+    };
+    // Warm the weeks before and after, so the arrows feel instant.
+    const prefetch = () => {
+      for (const off of [1, -1]) {
+        if (weekEventsCacheRef.current.has(key(off))) continue;
+        const [a, b] = rangeFor(off);
+        fetchWeekEvents(a, b, { translate: false })
+          .then(evs => { weekEventsCacheRef.current.set(key(off), evs); return fillTranslations(evs); })
+          .then(evs => weekEventsCacheRef.current.set(key(off), evs))
+          .catch(() => {});
+      }
+    };
+
     const load = async () => {
-      const rangeStart = new Date(weekStart);
-      const rangeEnd = new Date(weekStart);
-      rangeEnd.setDate(rangeEnd.getDate() + 7); // covers sun..sat
+      const [rangeStart, rangeEnd] = rangeFor(0);
       try {
-        const events = await fetchWeekEvents(rangeStart.toISOString(), rangeEnd.toISOString());
-        if (busyFetchRef.current !== requestId) return; // stale response, a newer week was requested
-        setBusyEventsByDay(bucketByDay(events));
-        setGcalSyncError(null);
+        await show(await fetchWeekEvents(rangeStart, rangeEnd, { translate: false }));
+        prefetch();
       } catch (err) {
         if (busyFetchRef.current !== requestId) return;
         console.warn('[App] failed to fetch busy events, attempting recovery:', err);
         if (await recoverGcalConnection()) {
           try {
-            const events = await fetchWeekEvents(rangeStart.toISOString(), rangeEnd.toISOString());
-            if (busyFetchRef.current !== requestId) return;
-            setBusyEventsByDay(bucketByDay(events));
-            setGcalSyncError(null);
+            await show(await fetchWeekEvents(rangeStart, rangeEnd, { translate: false }));
             return;
           } catch (err2: any) {
             console.warn('[App] busy events retry after recovery also failed:', err2);
