@@ -91,7 +91,12 @@ export function CalendarTaskBlock({
   const durationMin = task.durationMinutes ?? 30;
   // Up to an hour: one line, title + start time. Longer: title, then the time range.
   const short = durationMin <= 60 || displayHeight < 44;
-  const clampLines = durationMin <= 120 ? 'line-clamp-2' : 'line-clamp-3';
+  // As many title lines as the block's height holds (R-1302: no more "Mornin..."
+  // when a second line fits). Short blocks put the start time after the title,
+  // so the title keeps the room and the time is what gets cut first.
+  const shortLines = Math.max(1, Math.floor((displayHeight - 6) / 15));
+  const tallLines = Math.max(1, Math.floor((displayHeight - 14 - 16) / 15.6));
+  const clamp = (n: number): React.CSSProperties => ({ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: n, overflow: 'hidden' });
   // Clamped to 23:59 so a task whose stored duration already pushes past
   // midnight (old data from before resizing was capped, see handleResizeStart
   // below) can't display as "26:00" — minutesToTime has no day wraparound.
@@ -223,22 +228,22 @@ export function CalendarTaskBlock({
       onMouseEnter={() => setIsFront(true)}
       onMouseLeave={() => setIsFront(false)}
       title={`${task.content || '(No title)'} · ${task.startTime ?? ''}${endTime ? `–${endTime}` : ''}`}
-      className={`group ${isOverlay ? '' : 'absolute'} rounded-[8px] ${short ? 'px-[9px] py-[5px]' : 'px-[9px] py-[7px]'} cursor-grab active:cursor-grabbing ${isDragging ? '' : 'transition-base'} ${isOverlay ? 'shadow-overlay scale-[1.02]' : 'hover:brightness-[0.97]'}`}
+      className={`group ${isOverlay ? '' : 'absolute'} rounded-[8px] ${short ? 'px-[9px] py-[3px]' : 'px-[9px] py-[7px]'} cursor-grab active:cursor-grabbing ${isDragging ? '' : 'transition-base'} ${isOverlay ? 'shadow-overlay scale-[1.02]' : 'hover:brightness-[0.97]'}`}
     >
       {/* h-full + overflow-hidden clips wrapped text to the block's own height —
           without it, a wrapped multi-line title on a short (30min) block spills
           past its own box and paints over whatever renders after it in the DOM. */}
       <div className="overflow-hidden h-full">
         {short ? (
-          <p className="flex items-baseline gap-1.5 min-w-0 text-[12px] leading-[1.25]">
-            {task.isDaily && <Repeat size={10} className="shrink-0 self-center opacity-60" />}
-            {task.isWeekly && <Repeat1 size={10} className="shrink-0 self-center opacity-60" />}
-            <span className={`min-w-[2.5em] truncate font-medium ${task.content ? '' : 'italic opacity-60'}`}>{task.content || '(No title)'}</span>
-            <span className="min-w-0 shrink-[6] overflow-hidden whitespace-nowrap text-[11px] opacity-75">{task.startTime}</span>
+          <p dir="auto" style={clamp(shortLines)} className="text-[12px] leading-[1.25] break-words">
+            {task.isDaily && <Repeat size={10} className="inline mr-1 -mt-0.5 opacity-60" />}
+            {task.isWeekly && <Repeat1 size={10} className="inline mr-1 -mt-0.5 opacity-60" />}
+            <span className={`font-medium ${task.content ? '' : 'italic opacity-60'}`}>{task.content || '(No title)'}</span>
+            {' '}<span className="whitespace-nowrap text-[11px] opacity-75">{task.startTime}</span>
           </p>
         ) : (
           <>
-            <p className={`text-[12px] font-medium leading-[1.3] break-words ${clampLines} ${task.content ? '' : 'italic opacity-60'}`}>
+            <p dir="auto" style={clamp(tallLines)} className={`text-[12px] font-medium leading-[1.3] break-words ${task.content ? '' : 'italic opacity-60'}`}>
               {task.isDaily && <Repeat size={10} className="inline mr-1 -mt-0.5 opacity-60" />}
               {task.isWeekly && <Repeat1 size={10} className="inline mr-1 -mt-0.5 opacity-60" />}
               {task.content || '(No title)'}

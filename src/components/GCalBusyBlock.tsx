@@ -68,7 +68,10 @@ export function GCalBusyBlock({
   const durationMin = (new Date(event.end).getTime() - new Date(event.start).getTime()) / 60000;
   // Up to an hour: one line, title + start time. Longer: title, then the time range.
   const short = durationMin <= 60 || displayHeight < 44;
-  const clampLines = durationMin <= 120 ? 'line-clamp-2' : 'line-clamp-3';
+  // See CalendarTaskBlock: as many title lines as the height holds (R-1302).
+  const shortLines = Math.max(1, Math.floor((displayHeight - 6) / 15));
+  const tallLines = Math.max(1, Math.floor((displayHeight - 14 - 16) / 15.6));
+  const clamp = (n: number): React.CSSProperties => ({ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: n, overflow: 'hidden' });
   const startLabel = formatEventTime(event.start);
   const rangeLabel = `${startLabel}–${formatEventTime(event.end)}`;
   // See CalendarTaskBlock: side-by-side overlapping blocks are narrower than
@@ -136,19 +139,19 @@ export function GCalBusyBlock({
       onMouseEnter={() => setIsFront(true)}
       onMouseLeave={() => setIsFront(false)}
       title={`${displayTitle || '(No title)'} · ${rangeLabel}`}
-      className={`group rounded-[8px] overflow-hidden ${short ? 'px-[9px] py-[5px]' : 'px-[9px] py-[7px]'} ${isDragging ? '' : 'transition-base'} ${
+      className={`group rounded-[8px] overflow-hidden ${short ? 'px-[9px] py-[3px]' : 'px-[9px] py-[7px]'} ${isDragging ? '' : 'transition-base'} ${
         isOverlay ? 'shadow-overlay scale-[1.02]' : ro ? 'cursor-default' : 'cursor-grab active:cursor-grabbing hover:brightness-[0.97]'
       }`}
       style={{ ...style, ...(isOverlay ? { backgroundColor: cat.bg, color: cat.fg } : {}) }}
     >
       {short ? (
-        <p className="flex items-baseline gap-1.5 min-w-0 text-[12px] leading-[1.25]">
-          <span className={`min-w-[2.5em] truncate font-medium ${displayTitle ? '' : 'italic opacity-60'}`}>{displayTitle || '(No title)'}</span>
-          <span className="min-w-0 shrink-[6] overflow-hidden whitespace-nowrap text-[11px] opacity-75">{startLabel}</span>
+        <p dir="auto" style={clamp(shortLines)} className="text-[12px] leading-[1.25] break-words">
+          <span className={`font-medium ${displayTitle ? '' : 'italic opacity-60'}`}>{displayTitle || '(No title)'}</span>
+          {' '}<span className="whitespace-nowrap text-[11px] opacity-75">{startLabel}</span>
         </p>
       ) : (
         <>
-          <p className={`text-[12px] font-medium leading-[1.3] break-words ${clampLines} ${displayTitle ? '' : 'italic opacity-60'}`}>{displayTitle || '(No title)'}</p>
+          <p dir="auto" style={clamp(tallLines)} className={`text-[12px] font-medium leading-[1.3] break-words ${displayTitle ? '' : 'italic opacity-60'}`}>{displayTitle || '(No title)'}</p>
           <p className="mt-0.5 text-[11px] opacity-75 truncate">{rangeLabel}</p>
         </>
       )}
