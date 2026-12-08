@@ -10,6 +10,7 @@
  */
 
 import { translateText, getCachedTranslation } from '@/lib/translate';
+import { categoryOf } from '@/lib/espresso';
 
 export const GOOGLE_CLIENT_ID = '45693353250-orevcu10pnhfg4nlbidmp1nlj8nmtoto.apps.googleusercontent.com';
 
@@ -49,6 +50,10 @@ export interface GCalBusyEvent {
   // Set on one occurrence of a repeating event: the series' own id. Google
   // refuses to move a single occurrence to another calendar, so a move uses it.
   recurringEventId?: string;
+  // Set on events from a work calendar shared with her read-only (R-1302):
+  // shown under its category with a "Punct // " style prefix, never written to.
+  readOnly?: boolean;
+  titlePrefix?: string;
 }
 
 export interface GCalEventResult {
@@ -443,6 +448,15 @@ function cachedCalendars(): Promise<GCalCalendar[]> {
   return list;
 }
 
+// Work calendars that live in her other Google accounts and are shared with
+// this one (R-1302, 8.12). Read straight by id, so they show even before she
+// adds them to her own calendar list, and they never become a target for
+// creating, moving or renaming events: the share is read-only.
+export const SHARED_WORK_CALENDARS: Array<{ id: string; name: string; prefix: string }> = [
+  { id: 'maayan.c@ibuildit.xyz', name: 'PUNCT (work)', prefix: 'Punct' },
+  { id: 'maayan.c@217.co.il', name: 'Duvdevan (work)', prefix: 'Duvdevan' },
+];
+
 /** Translate the Hebrew titles that are not cached yet. Returns a new array (same order). */
 export async function fillTranslations(events: GCalBusyEvent[]): Promise<GCalBusyEvent[]> {
   return Promise.all(events.map(async ev => {
@@ -463,7 +477,15 @@ export async function fillTranslations(events: GCalBusyEvent[]): Promise<GCalBus
  * which is exactly the kind of gap this planner exists to prevent.
  */
 export async function fetchWeekEvents(timeMinISO: string, timeMaxISO: string, opts: { translate?: boolean } = {}): Promise<GCalBusyEvent[]> {
-  const calendars = await cachedCalendars();
+  const own = await cachedCalendars();
+  const ownIds = new Set(own.map(c => c.id));
+  const calendars: Array<GCalCalendar & { work?: { prefix: string } }> = [
+    ...own.map(c => {
+      const w = SHARED_WORK_CALENDARS.find(x => x.id === c.id);
+      return w ? { ...c, summary: w.name, work: { prefix: w.prefix } } : c;
+    }),
+    ...SHARED_WORK_CALENDARS.filter(w => !ownIds.has(w.id)).map(w => ({ id: w.id, summary: w.name, work: { prefix: w.prefix } })),
+  ];
 
   const results = await Promise.allSettled(
     calendars.map(async (cal) => {
@@ -492,7 +514,9 @@ export async function fetchWeekEvents(timeMinISO: string, timeMaxISO: string, op
         .filter(ev => ev.start?.dateTime && ev.end?.dateTime) // skip all-day events
         .map((ev): GCalBusyEvent => ({
           id: ev.id,
-          title: ev.summary ?? '(No title)',
+          // A calendar shared as "free/busy only" gives times without a title.
+          title: ev.summary ?? (cal.work ? 'busy' : '(No title)'),
+          ...(cal.work ? { readOnly: true, titlePrefix: cal.work.prefix } : {}),
           start: ev.start!.dateTime!,
           end: ev.end!.dateTime!,
           calendarId: cal.id,
@@ -509,8 +533,15 @@ export async function fetchWeekEvents(timeMinISO: string, timeMaxISO: string, op
   // saw two items, gave the pair a 2-column split, then collapsed both onto
   // column 1: one half-width block with an empty gap to its left. Keep only
   // the first copy (calendar-list order).
+  // A work-calendar meeting she also copied onto her own PUNCT calendar has
+  // a different id there, so also drop a work event whose start, end and
+  // title match one already kept (shown once, R-1302).
   const events: GCalBusyEvent[] = [];
   const seenIds = new Set<string>();
+  const seenSlots = new Set<string>();
+  const slotKey = (ev: GCalBusyEvent) => `${new Date(ev.start).getTime()}|${new Date(ev.end).getTime()}|${ev.title.trim().toLowerCase()}`;
+  const timeKey = (ev: GCalBusyEvent) => `${new Date(ev.start).getTime()}|${new Date(ev.end).getTime()}`;
+  const ownTimes = new Map<string, string[]>();
   for (const r of results) {
     if (r.status !== 'fulfilled') {
       console.warn('[googleCalendar] failed to fetch events for a calendar:', r.reason);
@@ -518,7 +549,12 @@ export async function fetchWeekEvents(timeMinISO: string, timeMaxISO: string, op
     }
     for (const ev of r.value) {
       if (seenIds.has(ev.id)) continue;
+      if (ev.readOnly && seenSlots.has(slotKey(ev))) continue;
+      // Free/busy-only work event at the exact time of one of her own events on the same category.
+      if (ev.readOnly && ev.title === 'busy' && (ownTimes.get(timeKey(ev)) ?? []).some(n => categoryOf(n) === categoryOf(ev.calendarName))) continue;
       seenIds.add(ev.id);
+      seenSlots.add(slotKey(ev));
+      if (!ev.readOnly) ownTimes.set(timeKey(ev), [...(ownTimes.get(timeKey(ev)) ?? []), ev.calendarName]);
       events.push(ev);
     }
   }

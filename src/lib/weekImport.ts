@@ -437,7 +437,7 @@ export async function resyncWeekImport(calendars: GCalCalendar[], learned: Recor
   // 2 + 3. Clean up and adopt, from what is really in Google that week.
   try {
     const end = new Date(ws); end.setDate(end.getDate() + 7);
-    const events: GCalBusyEvent[] = await fetchWeekEvents(ws.toISOString(), end.toISOString(), { translate: false });
+    const events: GCalBusyEvent[] = (await fetchWeekEvents(ws.toISOString(), end.toISOString(), { translate: false })).filter(ev => !ev.readOnly);
     const mapped = new Set(Object.values(synced).map(i => i.eventId));
     const oldTitles = new Set(Object.values(OLD_TITLES));
     await inBatches(events.filter(ev => oldTitles.has(ev.title) && !mapped.has(ev.id)), 4, async ev => {

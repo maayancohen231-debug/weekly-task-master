@@ -54,10 +54,13 @@ export function GCalBusyBlock({
   // re-read getDisplayTitle() — the override lives in localStorage, which
   // isn't itself reactive state React would otherwise notice changed.
   const [renameVersion, setRenameVersion] = useState(0);
-  const displayTitle = useMemo(
-    () => getDisplayTitle(event.title, event.translatedTitle ?? event.title),
-    [event.title, event.translatedTitle, renameVersion]
-  );
+  const displayTitle = useMemo(() => {
+    const t = getDisplayTitle(event.title, event.translatedTitle ?? event.title);
+    // Work-calendar events read "Punct // ..." like her own blocks (R-1302).
+    if (!event.titlePrefix || !t || t.toLowerCase().startsWith(event.titlePrefix.toLowerCase())) return t;
+    return `${event.titlePrefix} // ${t}`;
+  }, [event.title, event.translatedTitle, event.titlePrefix, renameVersion]);
+  const ro = !!event.readOnly;
   const openRename = () => { setRenameDraft(getOwnOverride(event.title)); renamePicker.open(); };
   const saveRename = () => { setTitleOverride(event.title, renameDraft); setRenameVersion(v => v + 1); renamePicker.close(); };
   const displayHeight = resizeDeltaPx !== null ? Math.max(20, height + resizeDeltaPx) : height;
@@ -128,13 +131,13 @@ export function GCalBusyBlock({
   return (
     <div
       ref={setNodeRef}
-      {...(isOverlay ? {} : { ...attributes, ...listeners })}
+      {...(isOverlay || ro ? {} : { ...attributes, ...listeners })}
       onClick={() => setIsFront(true)}
       onMouseEnter={() => setIsFront(true)}
       onMouseLeave={() => setIsFront(false)}
       title={`${displayTitle || '(No title)'} · ${rangeLabel}`}
       className={`group rounded-[8px] overflow-hidden ${short ? 'px-[9px] py-[5px]' : 'px-[9px] py-[7px]'} ${isDragging ? '' : 'transition-base'} ${
-        isOverlay ? 'shadow-overlay scale-[1.02]' : 'cursor-grab active:cursor-grabbing hover:brightness-[0.97]'
+        isOverlay ? 'shadow-overlay scale-[1.02]' : ro ? 'cursor-default' : 'cursor-grab active:cursor-grabbing hover:brightness-[0.97]'
       }`}
       style={{ ...style, ...(isOverlay ? { backgroundColor: cat.bg, color: cat.fg } : {}) }}
     >
@@ -151,7 +154,7 @@ export function GCalBusyBlock({
       )}
       {!isOverlay && (
         <div className="absolute top-0.5 right-0.5 flex items-center gap-0.5 opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100">
-          {calendars && calendars.length > 0 && onSetCalendar && (
+          {!ro && calendars && calendars.length > 0 && onSetCalendar && (
             <button
               ref={calendarPicker.btnRef}
               onClick={(e) => { e.stopPropagation(); calendarPicker.pos ? calendarPicker.close() : calendarPicker.open(); }}
@@ -161,11 +164,13 @@ export function GCalBusyBlock({
               <CalendarClock size={11} />
             </button>
           )}
+          {!ro && (
           <InvitePeopleButton
-            calendarId={event.calendarId}
-            eventId={event.id}
-            className="p-0.5 rounded-md shadow-sm-custom text-foreground/40 hover:text-foreground bg-card/95 transition-base"
-          />
+              calendarId={event.calendarId}
+              eventId={event.id}
+              className="p-0.5 rounded-md shadow-sm-custom text-foreground/40 hover:text-foreground bg-card/95 transition-base"
+            />
+          )}
           <button
             ref={renamePicker.btnRef}
             onClick={(e) => { e.stopPropagation(); openRename(); }}
@@ -174,7 +179,7 @@ export function GCalBusyBlock({
           >
             <Pencil size={11} />
           </button>
-          {onDelete && (
+          {onDelete && !ro && (
             <button
               onClick={(e) => { e.stopPropagation(); onDelete(event); }}
               title="Delete from Google Calendar"
@@ -238,7 +243,7 @@ export function GCalBusyBlock({
         document.body,
       )}
 
-      {onResize && !isOverlay && (
+      {onResize && !isOverlay && !ro && (
         <div
           onPointerDown={handleResizeStart}
           onClick={(e) => e.stopPropagation()}
