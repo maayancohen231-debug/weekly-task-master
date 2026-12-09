@@ -38,6 +38,17 @@ const COURSES: Record<CourseKey, CourseInfo> = {
   other:{ code: '', name: 'אחר', short: 'אחר', color: '220 10% 50%' },
 };
 
+// English names for the planner's side panel (everything on the planner is English; 9.12).
+const COURSE_EN: Record<string, string> = {
+  psy: 'Intro to Psychology',
+  pers: 'Personality: Theory and Research',
+  econ: 'Basic Econometrics',
+  isd: 'Information Systems Development',
+  stat: 'Intro to Statistics B',
+  db: 'Database Systems',
+  other: 'Other',
+};
+
 const SESSION_TIME: Partial<Record<CourseKey, string>> = {
   psy: '08:30–11:00', pers: '19:15–21:15', econ: '18:00–21:00', isd: '18:15–20:45', stat: '18:15–20:45',
 };
@@ -853,30 +864,30 @@ export function StudyDeadlinesPanel({ onOpenStudies }: { onOpenStudies: () => vo
   };
 
   return (
-    <div dir="rtl" className="bg-card rounded-2xl shadow-card border border-border/40 p-3 shrink-0">
-      <button onClick={onOpenStudies} className="w-full flex items-center gap-2 mb-2 text-right">
+    <div dir="ltr" className="bg-card rounded-2xl shadow-card border border-border/40 p-3 shrink-0">
+      <button onClick={onOpenStudies} className="w-full flex items-center gap-2 mb-2 text-left">
         <GraduationCap size={15} className="text-primary shrink-0" />
-        <span className="flex-1 text-sm font-semibold text-foreground">מטלות להגשה</span>
-        <span className="text-[11px] text-muted-foreground">ללימודים ←</span>
+        <span className="flex-1 text-sm font-semibold text-foreground">Assignments due</span>
+        <span className="text-[11px] text-muted-foreground">Studies →</span>
       </button>
       <div className="space-y-1.5">
         {shown.map(i => {
           const done = !!state.itemDone[i.id];
           const n = daysUntil(i.date);
-          const when = n < 0 ? `באיחור · ${fmtDM(i.date)}` : n === 0 ? 'היום' : n === 1 ? 'מחר' : `בעוד ${n} ימים · ${fmtDM(i.date)}`;
-          const what = i.kind === 'exam' ? 'בחינה' : i.custom ? i.label : `ממ"ן ${i.label.replace('Assignment ', '')}`;
+          const when = n < 0 ? `Overdue · ${fmtDM(i.date)}` : n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : `In ${n} days · ${fmtDM(i.date)}`;
+          const what = i.kind === 'exam' ? 'Exam' : i.custom ? i.label : `Assignment ${i.label.replace('Assignment ', '')}`;
           return (
             <div key={i.id} className={`flex items-center gap-2 px-2.5 py-2 rounded-xl border transition-base ${done ? 'bg-[hsl(152_22%_96%)] border-[hsl(152_18%_87%)] dark:bg-[hsl(152_20%_14%)] dark:border-[hsl(152_15%_24%)]' : n <= 0 ? 'bg-[hsl(var(--status-red-bg))] border-transparent' : 'bg-muted/40 border-transparent'}`}>
               <button
                 onClick={() => toggle(i.id)}
-                title={done ? 'בטל "הוגש"' : 'סמני כהוגש'}
+                title={done ? 'Undo "submitted"' : 'Mark as submitted'}
                 className={`w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 transition-base ${done ? 'bg-primary border-transparent text-primary-foreground' : 'border-border bg-card hover:border-primary'}`}
               >
                 {done && <Check size={13} strokeWidth={3} />}
               </button>
               <div className="flex-1 min-w-0">
-                <div className="text-[13px] text-foreground" dir="auto">{what} · {COURSES[i.course].name}</div>
-                <div className={`text-[11px] ${done ? 'text-primary' : n <= 0 ? 'text-destructive' : 'text-muted-foreground'}`}>{done ? 'הוגש ✓' : when}</div>
+                <div className="text-[13px] text-foreground" dir="auto">{what} · {COURSE_EN[i.course] ?? COURSES[i.course].name}</div>
+                <div className={`text-[11px] ${done ? 'text-primary' : n <= 0 ? 'text-destructive' : 'text-muted-foreground'}`}>{done ? 'Submitted ✓' : when}</div>
               </div>
             </div>
           );

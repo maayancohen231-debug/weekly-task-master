@@ -85,8 +85,8 @@ const SIDE_BY_SIDE_GAP_PCT = 3;
 // the small one also stretching edge-to-edge and hiding which is which.
 const PRIMARY_WIDTH_PCT = 100;
 
-const SECONDARY_INSET_PCT = 6;
-const SECONDARY_WIDTH_PCT = 72;
+const SECONDARY_INSET_PCT = 8;
+const SECONDARY_WIDTH_PCT = 88;
 
 // With near-equal widths there's no horizontal "safe" lane on the primary left
 // to protect anymore — a secondary now sits almost exactly on top of it, and
@@ -194,7 +194,9 @@ export function layoutOverlaps(items: OverlapInterval[]): Map<string, OverlapLay
     // a cluster of comparably-sized events falls through to a plain equal split.
     // R-439 (Espresso): overlapping events always share the column side by
     // side, never one on top of another, so the "primary" layering is off.
-    const usePrimary = false && primaryCandidates.length === 1 && maxDuration >= 60 && maxDuration >= secondDuration * 1.5;
+    // Exception (her ask, 9.12): one very long block (4h+, like Shabbat) is the
+    // background, and the short ones sit on top of it instead of squeezing it.
+    const usePrimary = primaryCandidates.length === 1 && maxDuration >= 240 && maxDuration >= secondDuration * 2;
 
     if (usePrimary) {
       const primary = primaryCandidates[0];
