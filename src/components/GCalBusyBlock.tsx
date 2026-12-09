@@ -9,6 +9,7 @@ import { usePortalPosition } from '@/lib/usePortalPosition';
 import { getDisplayTitle, getOwnOverride, setTitleOverride } from '@/lib/eventTitleOverrides';
 import { InvitePeopleButton } from './InvitePeopleButton';
 import { keepKeysInPopup } from '@/lib/keepKeysInPopup';
+import { translateText } from '@/lib/translate';
 
 const MIN_DURATION_MINUTES = 15;
 const RESIZE_SNAP_MINUTES = 15;
@@ -62,7 +63,12 @@ export function GCalBusyBlock({
   }, [event.title, event.translatedTitle, event.titlePrefix, renameVersion]);
   const ro = !!event.readOnly;
   const openRename = () => { setRenameDraft(getOwnOverride(event.title)); renamePicker.open(); };
-  const saveRename = () => { setTitleOverride(event.title, renameDraft); setRenameVersion(v => v + 1); renamePicker.close(); };
+  const saveRename = async () => {
+    renamePicker.close();
+    // Hebrew is translated to English before it is shown (her rule; 9.12).
+    const text = /[\u0590-\u05FF]/.test(renameDraft) ? await translateText(renameDraft.trim()) : renameDraft;
+    setTitleOverride(event.title, text); setRenameVersion(v => v + 1);
+  };
   const displayHeight = resizeDeltaPx !== null ? Math.max(20, height + resizeDeltaPx) : height;
   const cat = categoryStyle(event.calendarName);
   const durationMin = (new Date(event.end).getTime() - new Date(event.start).getTime()) / 60000;

@@ -1337,7 +1337,7 @@ function Planner({ onNavigateAcademic, onNavigateGantt }: { onNavigateAcademic: 
     setTasks(prev => prev.map(t => t.id === realId ? { ...t, color } : t));
   }, [setTasks]);
 
-  const editTask = useCallback((id: string, updates: { content?: string; startTime?: string; durationMinutes?: number }) => {
+  const editTaskNow = useCallback((id: string, updates: { content?: string; startTime?: string; durationMinutes?: number }) => {
     const realId = getRealId(id);
     const task = tasks.find(t => t.id === realId);
     if (!task) return;
@@ -1401,6 +1401,20 @@ function Planner({ onNavigateAcademic, onNavigateGantt }: { onNavigateAcademic: 
       syncTaskToCalendar(realId, newContent, dayIndex, newStartTime, duration, task.calendarId);
     }
   }, [tasks, setTasks, setStorageData, syncTaskToCalendar]);
+  const editTaskNowRef = useRef(editTaskNow);
+  editTaskNowRef.current = editTaskNow;
+
+  // A title she edits in Hebrew is translated before it is saved, so the block
+  // itself turns English, not only the Google copy (her rule; 9.12).
+  const editTask = useCallback(async (id: string, updates: { content?: string; startTime?: string; durationMinutes?: number }) => {
+    const content = updates.content?.trim();
+    if (content && /[\u0590-\u05FF]/.test(content)) {
+      const en = await translateText(content);
+      editTaskNowRef.current(id, { ...updates, content: en });
+    } else {
+      editTaskNow(id, updates);
+    }
+  }, [editTaskNow]);
 
   const resizeTask = useCallback((id: string, durationMinutes: number) => {
     const realId = getRealId(id);
