@@ -1,3 +1,4 @@
+import { English } from '@/lib/useEnglish';
 import { useDraggable } from '@dnd-kit/core';
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -246,7 +247,7 @@ export function GCalBusyBlock({
               }`}
             >
               <span className="shrink-0 w-2 h-2 rounded-full" style={{ backgroundColor: cal.backgroundColor ?? '#999' }} />
-              <span className="truncate">{cal.summary}</span>
+              <span className="truncate"><English text={cal.summary} /></span>
             </button>
           ))}
         </div>,

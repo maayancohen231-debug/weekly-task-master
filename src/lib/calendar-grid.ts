@@ -194,9 +194,10 @@ export function layoutOverlaps(items: OverlapInterval[]): Map<string, OverlapLay
     // a cluster of comparably-sized events falls through to a plain equal split.
     // R-439 (Espresso): overlapping events always share the column side by
     // side, never one on top of another, so the "primary" layering is off.
-    // Exception (her ask, 9.12): one very long block (4h+, like Shabbat) is the
-    // background, and the short ones sit on top of it instead of squeezing it.
-    const usePrimary = primaryCandidates.length === 1 && maxDuration >= 240 && maxDuration >= secondDuration * 2;
+    // Exception (her ask, 9.12, widened 10.12): one clearly longer block (an hour+
+    // and at least twice the next one, e.g. a flight or Shabbat) is the background,
+    // and the short ones sit on top of it instead of squeezing it.
+    const usePrimary = primaryCandidates.length === 1 && maxDuration >= 60 && maxDuration >= secondDuration * 2;
 
     if (usePrimary) {
       const primary = primaryCandidates[0];

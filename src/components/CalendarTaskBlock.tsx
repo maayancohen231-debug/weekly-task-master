@@ -1,3 +1,4 @@
+import { English, useEnglish } from '@/lib/useEnglish';
 import { useDraggable } from '@dnd-kit/core';
 import { Trash2, Repeat, Repeat1, CalendarClock, Copy } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -56,6 +57,7 @@ export function CalendarTaskBlock({
   const showEditForm = isEditing;
   const closeEdit = () => onOpenEdit?.(null);
   const [editContent, setEditContent] = useState(task.content);
+  const shownContent = useEnglish(task.content);
   const [editTime, setEditTime] = useState(task.startTime ?? '');
   const [editEndTime, setEditEndTime] = useState('');
   const [resizeDeltaPx, setResizeDeltaPx] = useState<number | null>(null);
@@ -239,7 +241,7 @@ export function CalendarTaskBlock({
           <p dir="auto" style={clamp(shortLines)} className="text-[12px] leading-[1.25]">
             {task.isDaily && <Repeat size={10} className="inline mr-1 -mt-0.5 opacity-60" />}
             {task.isWeekly && <Repeat1 size={10} className="inline mr-1 -mt-0.5 opacity-60" />}
-            <span className={`font-medium ${task.content ? '' : 'italic opacity-60'}`}>{task.content || '(No title)'}</span>
+            <span className={`font-medium ${task.content ? '' : 'italic opacity-60'}`}>{shownContent || '(No title)'}</span>
             {' '}<span className="whitespace-nowrap text-[11px] opacity-75">{task.startTime}</span>
           </p>
         ) : (
@@ -247,7 +249,7 @@ export function CalendarTaskBlock({
             <p dir="auto" style={clamp(tallLines)} className={`text-[12px] font-medium leading-[1.3] ${task.content ? '' : 'italic opacity-60'}`}>
               {task.isDaily && <Repeat size={10} className="inline mr-1 -mt-0.5 opacity-60" />}
               {task.isWeekly && <Repeat1 size={10} className="inline mr-1 -mt-0.5 opacity-60" />}
-              {task.content || '(No title)'}
+              {shownContent || '(No title)'}
             </p>
             <p className="mt-0.5 text-[11px] opacity-75 truncate">{task.startTime}{endTime ? `–${endTime}` : ''}</p>
           </>
@@ -285,7 +287,7 @@ export function CalendarTaskBlock({
                     }`}
                   >
                     <span className="shrink-0 w-2 h-2 rounded-full" style={{ backgroundColor: cal.backgroundColor ?? '#999' }} />
-                    <span className="truncate">{cal.summary}</span>
+                    <span className="truncate"><English text={cal.summary} /></span>
                   </button>
                 ))}
               </div>,

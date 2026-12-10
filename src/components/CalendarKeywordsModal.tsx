@@ -1,3 +1,4 @@
+import { English } from '@/lib/useEnglish';
 import { useRef, useState } from 'react';
 import { useExclusivePopup } from '@/lib/useExclusivePopup';
 import { Tags, X, Trash2 } from 'lucide-react';
@@ -59,7 +60,7 @@ export function CalendarKeywordsModal({ calendars, learnedKeywords, onAdd, onRem
               className="shrink-0 max-w-[130px] px-2 py-1.5 bg-muted border-none rounded-lg text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
             >
               {calendars.map(cal => (
-                <option key={cal.id} value={cal.id}>{cal.summary}</option>
+                <option key={cal.id} value={cal.id}><English text={cal.summary} /></option>
               ))}
             </select>
             <button
@@ -83,7 +84,7 @@ export function CalendarKeywordsModal({ calendars, learnedKeywords, onAdd, onRem
                 <span className="flex-1 min-w-0 text-xs font-medium text-foreground truncate" dir="auto">{keyword}</span>
                 <span className="shrink-0 flex items-center gap-1.5 text-[11px] text-muted-foreground max-w-[120px]">
                   <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: cal?.backgroundColor ?? '#999' }} />
-                  <span className="truncate">{cal?.summary ?? calId}</span>
+                  <span className="truncate"><English text={cal?.summary ?? calId} /></span>
                 </span>
                 <button onClick={() => onRemove(keyword)} className="shrink-0 p-1 rounded-full text-muted-foreground/50 hover:text-destructive transition-base" aria-label="Remove">
                   <Trash2 size={12} />

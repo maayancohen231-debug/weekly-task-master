@@ -1,3 +1,4 @@
+import { English } from '@/lib/useEnglish';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { isHiddenPunctTask, withPunctEnglish } from './lib/punctImport';
 import { useExclusivePopup } from '@/lib/useExclusivePopup';
@@ -1416,6 +1417,17 @@ function Planner({ onNavigateAcademic, onNavigateGantt }: { onNavigateAcademic: 
     }
   }, [editTaskNow]);
 
+  // Old tasks still saved in Hebrew are translated once (block and Google copy), so
+  // nothing on the planner stays in Hebrew (her rule; 10.12).
+  const translatedOnceRef = useRef(new Set<string>());
+  useEffect(() => {
+    for (const t of tasks) {
+      if (!t.content || !/[\u0590-\u05FF]/.test(t.content) || translatedOnceRef.current.has(t.id)) continue;
+      translatedOnceRef.current.add(t.id);
+      translateText(t.content).then(en => { if (en && en !== t.content) editTaskNowRef.current(t.id, { content: en }); });
+    }
+  }, [tasks]);
+
   const resizeTask = useCallback((id: string, durationMinutes: number) => {
     const realId = getRealId(id);
     const task = tasks.find(t => t.id === realId);
@@ -1885,7 +1897,7 @@ function Planner({ onNavigateAcademic, onNavigateGantt }: { onNavigateAcademic: 
                 className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-card border border-border hover:border-primary/40 hover:shadow-sm-custom transition-base"
               >
                 <span className="shrink-0 w-2 h-2 rounded-full" style={{ backgroundColor: cal.backgroundColor ?? '#999' }} />
-                {cal.summary}
+                <English text={cal.summary} />
               </button>
             ))}
           </div>
