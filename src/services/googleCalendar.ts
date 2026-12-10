@@ -709,7 +709,7 @@ const CALENDAR_RULES: Array<{ calKey: string; keywords: string[] }> = [
   {
     // Checked first: every Punct task goes to the PUNCT calendar.
     calKey: 'punct',
-    keywords: ['punct', 'פונקט'],
+    keywords: ['punct', 'punkt', 'puncture', 'פונקט'],
   },
   {
     calKey: 'fitness',

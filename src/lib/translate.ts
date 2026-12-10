@@ -31,14 +31,19 @@ export function getCachedTranslation(text: string): string | undefined {
   return loadCache()[text];
 }
 
+/** "פונקט" comes back as "Punkt" or "Puncture"; the company is always written "Punct" (and the PUNCT calendar is matched on that word). */
+export function fixBrandNames(text: string): string {
+  return text.replace(/\bPun(?:kt|cture|ct)\b/gi, 'Punct');
+}
+
 export async function translateText(text: string): Promise<string> {
   const isHebrew = /[֐-׿]/.test(text);
   if (!isHebrew) return text;
   const hit = getCachedTranslation(text);
-  if (hit) return hit;
+  if (hit) return fixBrandNames(hit);
   const pending = inFlight.get(text);
   if (pending) return pending;
-  const p = translateUncached(text).then(t => { if (t && t !== text) remember(text, t); return t; }).finally(() => inFlight.delete(text));
+  const p = translateUncached(text).then(fixBrandNames).then(t => { if (t && t !== text) remember(text, t); return t; }).finally(() => inFlight.delete(text));
   inFlight.set(text, p);
   return p;
 }
