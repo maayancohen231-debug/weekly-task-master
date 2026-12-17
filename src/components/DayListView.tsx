@@ -10,6 +10,7 @@ import { TaskItem } from './TaskItem';
 import { LibraryPanel } from './LibraryPanel';
 import { translateText } from '@/lib/translate';
 import { DAYS, formatDayDate, timeOnDay } from '@/lib/task-types';
+import { BANK_ID } from '@/lib/calendar-grid';
 import type { Task, TaskColor, LibraryTask } from '@/lib/task-types';
 
 const DAY_IDS = DAYS.map(d => d.id);
@@ -17,6 +18,9 @@ const DAY_IDS = DAYS.map(d => d.id);
 // The list/columns view is a Sun-Thu work-week planner — Friday and Saturday
 // only show up in the calendar view, which covers the full week.
 const LIST_VIEW_DAYS = DAYS.filter(d => d.id !== 'fri' && d.id !== 'sat');
+// Columns a task can be dropped on: the days, plus "Weekly tasks" (tasks for the
+// whole week with no day, dayId = BANK_ID; R-1993).
+const isColumn = (id: string) => (DAY_IDS as string[]).includes(id) || id === BANK_ID;
 
 /** The one-off tasks one day's list column actually shows, in screen order. */
 function visibleDayTasks(all: Task[], dayId: string): Task[] {
@@ -83,13 +87,15 @@ export function DayListView({
   // Opens on just today's column; "Whole week" shows Sun-Thu. Outside the
   // current week (or on Fri/Sat, which the list doesn't cover) there's no
   // "today" column, so the full week always shows.
-  const [showWeek, setShowWeek] = useState(false);
+  const [mode, setMode] = useState<'today' | 'week' | 'weekly'>('today');
   const todayInList = LIST_VIEW_DAYS.some(d => d.id === todayDayId);
-  const todayOnly = todayInList && !showWeek;
+  const todayOnly = todayInList && mode === 'today';
+  const weeklyOnly = mode === 'weekly';
 
   const tasksByDay = useMemo(() => {
     const map: Record<string, Task[]> = {};
     LIST_VIEW_DAYS.forEach(d => { map[d.id] = []; });
+    map[BANK_ID] = [];
     tasks.forEach(t => {
       if (t.isDaily) {
         LIST_VIEW_DAYS.forEach(d => {
@@ -158,7 +164,7 @@ export function DayListView({
     const realAid = getRealId(aid);
     const at = tasks.find(t => t.id === realAid);
     if (!at || at.isDaily) return;
-    if ((DAY_IDS as string[]).includes(oid)) {
+    if (isColumn(oid)) {
       if (at.dayId !== oid) setTasks(prev => prev.map(t => t.id === realAid ? { ...t, dayId: oid } : t));
       return;
     }
@@ -177,7 +183,7 @@ export function DayListView({
     // same as dropping a library item onto the calendar grid.
     const lib = libraryTasks.find(lt => lt.id === aid);
     if (lib) {
-      const targetDay = (DAY_IDS as string[]).includes(oid) ? oid : tasks.find(t => t.id === getRealId(oid))?.dayId;
+      const targetDay = isColumn(oid) ? oid : tasks.find(t => t.id === getRealId(oid))?.dayId;
       if (!targetDay) return;
       setTasks(prev => {
         const sortOrder = visibleDayTasks(prev, targetDay).reduce((m, t) => Math.max(m, (t.sortOrder ?? 0) + 1), 0);
@@ -191,7 +197,7 @@ export function DayListView({
       return;
     }
 
-    if (active.id !== over.id && !(DAY_IDS as string[]).includes(oid)) {
+    if (active.id !== over.id && !isColumn(oid)) {
       const realAid = getRealId(aid), realOid = getRealId(oid);
       if (tasks.find(t => t.id === realAid)?.isDaily) return;
       // The column is drawn by sortOrder, so the new order has to be written
@@ -234,23 +240,33 @@ export function DayListView({
       </div>
 
       <div className="flex-1 flex flex-col gap-2 min-h-0 min-w-0">
-      {todayInList && (
-        <div className="flex items-center gap-0.5 bg-muted rounded-xl p-0.5 self-start">
-          {([['today', 'Today'], ['week', 'Whole week']] as const).map(([key, label]) => (
+      <div className="flex items-center gap-0.5 bg-muted rounded-xl p-0.5 self-start">
+        {([...(todayInList ? [['today', 'Today']] : []), ['week', 'Whole week'], ['weekly', 'Weekly tasks']] as [typeof mode, string][]).map(([key, label]) => {
+          const active = key === mode || (key === 'week' && mode === 'today' && !todayInList);
+          return (
             <button
               key={key}
-              onClick={() => setShowWeek(key === 'week')}
+              onClick={() => setMode(key)}
               className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-base ${
-                (key === 'week') === showWeek ? 'bg-card text-foreground shadow-sm-custom' : 'text-muted-foreground hover:text-foreground'
+                active ? 'bg-card text-foreground shadow-sm-custom' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               {label}
             </button>
-          ))}
-        </div>
-      )}
-      <div className={`flex-1 flex gap-2 overflow-x-auto pb-2 min-h-0 scroll-thin ${todayOnly ? 'max-w-2xl' : ''}`}>
-        {LIST_VIEW_DAYS.map((day, i) => (todayOnly && day.id !== todayDayId) ? null : (
+          );
+        })}
+      </div>
+      <div className={`flex-1 flex gap-2 overflow-x-auto pb-2 min-h-0 scroll-thin ${todayOnly || weeklyOnly ? 'max-w-2xl' : ''}`}>
+        {weeklyOnly && (
+          <DayColumn key={BANK_ID} dayId={BANK_ID} label="Weekly tasks"
+            date="For the whole week, no set day" tasks={tasksByDay[BANK_ID]}
+            isToday={false} onDelete={onDelete}
+            onCycleStatus={onCycleStatus} onToggleDaily={onToggleDaily} onToggleWeekly={onToggleWeekly}
+            onSetColor={onSetColor} onSplitTask={onSplitTask} onAddInline={addInlineTask}
+            onMoveTask={moveTask}
+          />
+        )}
+        {LIST_VIEW_DAYS.map((day, i) => (weeklyOnly || (todayOnly && day.id !== todayDayId)) ? null : (
           <DayColumn key={day.id} dayId={day.id} label={day.label}
             date={formatDayDate(weekStart, i)} tasks={tasksByDay[day.id]}
             isToday={todayDayId === day.id} onDelete={onDelete}

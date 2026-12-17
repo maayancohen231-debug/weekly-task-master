@@ -8,7 +8,7 @@ import {
   defaultDropAnimationSideEffects,
 } from '@dnd-kit/core';
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
-import { ChevronLeft, ChevronRight, GraduationCap, CalendarDays, Unlink, LayoutList, CalendarRange, Calendar, AlertTriangle, X, Eraser, Tags, Sun, MoreHorizontal, RotateCw, Languages } from 'lucide-react';
+import { ChevronLeft, ChevronRight, GraduationCap, CalendarDays, Unlink, LayoutList, CalendarRange, Calendar, AlertTriangle, X, Eraser, Tags, MoreHorizontal, RotateCw, Languages } from 'lucide-react';
 import { AcademicBoard } from '@/components/AcademicBoard';
 import { GoalsGantt } from '@/components/GoalsGantt';
 import {
@@ -29,7 +29,6 @@ import { MyCalendarsPanel } from '@/components/MyCalendarsPanel';
 import { categoryOf, useHiddenCategories } from '@/lib/espresso';
 import { DayListView } from '@/components/DayListView';
 import { CalendarKeywordsModal } from '@/components/CalendarKeywordsModal';
-import { MorningBrief, BRIEF_SHOWN_KEY, localDayKey } from '@/components/MorningBrief';
 import { StudyDeadlinesPanel } from '@/components/UniversityStudies';
 import { CloudSyncButton } from '@/components/CloudSyncButton';
 import { onCloudApplied, startCloudSync } from '@/services/cloudSync';
@@ -265,17 +264,6 @@ function Planner({ onNavigateAcademic, onNavigateGantt }: { onNavigateAcademic: 
   const cleanupCardRef = useRef<HTMLDivElement>(null);
   useExclusivePopup(!!cleanupSelection, () => setCleanupSelection(null), { ref: cleanupCardRef });
   const [showCalendarKeywords, setShowCalendarKeywords] = useState(false);
-  // Morning brief opens by itself on the first visit of each day (from 05:00),
-  // and from the header button any time after that.
-  const [showBrief, setShowBrief] = useState(() => {
-    try {
-      if (new Date().getHours() < 5) return false;
-      return localStorage.getItem(BRIEF_SHOWN_KEY) !== localDayKey();
-    } catch { return false; }
-  });
-  useEffect(() => {
-    if (showBrief) { try { localStorage.setItem(BRIEF_SHOWN_KEY, localDayKey()); } catch { /* ignore */ } }
-  }, [showBrief]);
   const [selectedDayId, setSelectedDayId] = useState(() => todayDayId ?? DAY_IDS[0]);
   const selectedDayIndex = (DAY_IDS as string[]).indexOf(selectedDayId);
 
@@ -1796,14 +1784,6 @@ function Planner({ onNavigateAcademic, onNavigateGantt }: { onNavigateAcademic: 
                 </button>
               ))}
             </div>
-            <button
-              onClick={() => setShowBrief(true)}
-              className="flex items-center gap-1.5 h-9 px-3 text-[13px] font-medium text-foreground/85 bg-muted hover:bg-accent rounded-xl transition-base"
-              title="סיכום בוקר: משימות פתוחות"
-            >
-              <Sun size={14} />
-              <span className="hidden md:inline">Morning summary</span>
-            </button>
             {isConfigured() && (
               <span
                 className={`w-2.5 h-2.5 rounded-full shrink-0 ${gcalConnected ? (gcalSyncError ? 'bg-destructive' : 'bg-[hsl(var(--status-green))]') : 'bg-muted-foreground/30'}`}
@@ -2040,13 +2020,6 @@ function Planner({ onNavigateAcademic, onNavigateGantt }: { onNavigateAcademic: 
         </div>
       )}
 
-      {showBrief && (
-        <MorningBrief
-          tasksByWeek={storageData.tasksByWeek}
-          onClose={() => setShowBrief(false)}
-          onGoogleConnected={() => { setGcalConnected(true); setGcalSyncError(null); }}
-        />
-      )}
 
       {showCalendarKeywords && (
         <CalendarKeywordsModal
