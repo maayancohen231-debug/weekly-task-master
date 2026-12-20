@@ -120,6 +120,53 @@
     }).catch(() => toast('Open the tasks panel and try again.', false));
   }, true);
 
+  // Hebrew event titles shown in English, like the planner (display only, the
+  // real events are not changed). Typing boxes are never touched.
+  const HEB = /[\u0590-\u05FF]/;
+  const english = new Map(); // Hebrew text -> English (null = no translation)
+  const asked = new Set();
+  let queue = new Set(), timer = null;
+  const skip = el => !el || el.closest('input, textarea, [contenteditable=""], [contenteditable="true"], script, style, #wtm-toast');
+  function swap(node) {
+    const raw = node.nodeValue, key = raw.trim();
+    const en = english.get(key);
+    if (en) node.nodeValue = raw.replace(key, en);
+    else if (en === undefined && !asked.has(key)) { queue.add(key); if (!timer) timer = setTimeout(flush, 150); }
+  }
+  function scan(root) {
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: n => HEB.test(n.nodeValue) && !skip(n.parentElement) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT,
+    });
+    let n; while ((n = w.nextNode())) swap(n);
+  }
+  function flush() {
+    timer = null;
+    const texts = [...queue].slice(0, 40); texts.forEach(t => { queue.delete(t); asked.add(t); });
+    if (queue.size) timer = setTimeout(flush, 150);
+    if (!texts.length) return;
+    chrome.runtime.sendMessage({ type: 'wtm-translate', texts }).then(r => {
+      texts.forEach((t, i) => english.set(t, (r && r.out && r.out[i]) || null));
+      scan(document.body);
+    }).catch(() => texts.forEach(t => asked.delete(t)));
+  }
+  new MutationObserver(muts => {
+    for (const m of muts) {
+      if (m.type === 'characterData') { if (HEB.test(m.target.nodeValue) && !skip(m.target.parentElement)) swap(m.target); }
+      else m.addedNodes.forEach(n => n.nodeType === 3 ? (HEB.test(n.nodeValue) && !skip(n.parentElement) && swap(n)) : n.nodeType === 1 && scan(n));
+    }
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  scan(document.body);
+
+  // Open the tasks panel on the first click on the page (Chrome needs a click).
+  let autoOpened = false;
+  const autoOpen = () => {
+    if (autoOpened) return;
+    autoOpened = true;
+    chrome.runtime.sendMessage({ type: 'wtm-auto-open' }).catch(() => {});
+  };
+  window.addEventListener('pointerdown', autoOpen, true);
+  window.addEventListener('keydown', autoOpen, true);
+
   // Keep the panel on the week Google Calendar shows.
   let lastDate = null;
   function tellWeek() {
