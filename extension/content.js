@@ -97,25 +97,38 @@
 
   // Google Calendar shows an event made elsewhere only after its next refresh,
   // which can take a while. Until then, show the booked block right away.
+  // Kept until the real event shows up (Google re-draws its columns often,
+  // so each block is put back into the current column of its day every second).
+  const pending = [];
+  function columnFor(key) {
+    return [...document.querySelectorAll(`[data-datekey="${key}"]`)].find(c => c.getBoundingClientRect().height > 300) || null;
+  }
   function placeholder(col, title, time, minutes) {
     const [h, m] = time.split(':').map(Number);
     const start = h * 60 + m;
-    if (getComputedStyle(col).position === 'static') col.style.position = 'relative';
     const el = document.createElement('div');
     el.className = 'wtm-placeholder';
     el.style.top = `${(start / 1440) * 100}%`;
     el.style.height = `${(Math.min(minutes, 1440 - start) / 1440) * 100}%`;
     el.textContent = `${title} · ${time}`;
-    col.appendChild(el);
+    pending.push({ key: col.getAttribute('data-datekey'), col, title, el, until: Date.now() + 5 * 60000 });
+    keepPlaceholders();
     // Ask Google Calendar to refresh, as it does when the window comes back into focus.
     window.dispatchEvent(new Event('focus'));
-    document.dispatchEvent(new Event('visibilitychange'));
-    const started = Date.now();
-    const check = setInterval(() => {
-      const real = [...col.querySelectorAll('[data-eventid]')].some(n => n.textContent.includes(title));
-      if (real || !el.isConnected || Date.now() - started > 120000) { clearInterval(check); el.remove(); }
-    }, 1000);
   }
+  function keepPlaceholders() {
+    for (let i = pending.length - 1; i >= 0; i--) {
+      const p = pending[i];
+      const col = (p.key && columnFor(p.key)) || (p.col.isConnected ? p.col : null);
+      const real = col && [...col.querySelectorAll('[data-eventid]')].some(n => n !== p.el && n.textContent.includes(p.title));
+      if (real || Date.now() > p.until) { p.el.remove(); pending.splice(i, 1); continue; }
+      if (col && p.el.parentElement !== col) {
+        if (getComputedStyle(col).position === 'static') col.style.position = 'relative';
+        col.appendChild(p.el);
+      }
+    }
+  }
+  setInterval(() => { if (pending.length) keepPlaceholders(); }, 1000);
 
   window.addEventListener('drop', e => {
     hideMarker();

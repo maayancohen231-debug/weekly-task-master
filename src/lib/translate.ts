@@ -33,7 +33,7 @@ export function getCachedTranslation(text: string): string | undefined {
 
 /** "פונקט" comes back as "Punkt" or "Puncture"; the company is always written "Punct" (and the PUNCT calendar is matched on that word). */
 export function fixBrandNames(text: string): string {
-  return text.replace(/\bPun(?:kt|cture|ct)\b/gi, 'Punct');
+  return text.replace(/\b[PF]un(?:kt|cture|ct)\b/gi, 'Punct');
 }
 
 export async function translateText(text: string): Promise<string> {

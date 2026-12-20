@@ -34,10 +34,10 @@ async function loadTr() {
   try { trCache = (await chrome.storage.local.get(TR_KEY))[TR_KEY] || {}; } catch { trCache = {}; }
   return trCache;
 }
-const fixBrand = t => t.replace(/\bPun(?:kt|cture|ct)\b/gi, 'Punct');
+const fixBrand = t => t.replace(/\b[PF]un(?:kt|cture|ct)\b/gi, 'Punct');
 async function translate(text) {
   const c = await loadTr();
-  if (c[text]) return c[text];
+  if (c[text]) return fixBrand(c[text]);
   if (trPending.has(text)) return trPending.get(text);
   const p = (async () => {
     try {
