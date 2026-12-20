@@ -21,6 +21,7 @@ interface Props {
   weekLabel: string;
   gcalConnected: boolean;
   onAddTask: (text: string) => Promise<void>;
+  onAddLibraryTask: (text: string) => Promise<void>;
   /** The "which calendar?" ask and other notices, shown on top. */
   notices?: ReactNode;
 }
@@ -42,7 +43,7 @@ function Row({ title, sub, payload }: { title: string; sub?: string; payload: Pa
   );
 }
 
-export function CalendarSidePanel({ bankTasks, libraryTasks, weekLabel, gcalConnected, onAddTask, notices }: Props) {
+export function CalendarSidePanel({ bankTasks, libraryTasks, weekLabel, gcalConnected, onAddTask, onAddLibraryTask, notices }: Props) {
   const [tab, setTab] = useState<Tab>('bank');
   const [draft, setDraft] = useState('');
   const [adding, setAdding] = useState(false);
@@ -51,7 +52,7 @@ export function CalendarSidePanel({ bankTasks, libraryTasks, weekLabel, gcalConn
     const text = draft.trim();
     if (!text || adding) return;
     setAdding(true);
-    try { await onAddTask(text); setDraft(''); } finally { setAdding(false); }
+    try { await (tab === 'library' ? onAddLibraryTask : onAddTask)(text); setDraft(''); } finally { setAdding(false); }
   };
 
   const tabBtn = (t: Tab, label: string, n: number) => (
@@ -63,6 +64,19 @@ export function CalendarSidePanel({ bankTasks, libraryTasks, weekLabel, gcalConn
     >
       {label}{n > 0 ? ` (${n})` : ''}
     </button>
+  );
+
+  const addForm = (
+    <form onSubmit={e => { e.preventDefault(); void add(); }} className="flex gap-1.5 mb-2">
+                <input
+                  value={draft} onChange={e => setDraft(e.target.value)} placeholder={tab === 'library' ? 'Add to the library…' : 'Add a task…'} dir="auto"
+                  className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-border bg-card text-[13px] outline-none focus:border-primary/50"
+                />
+                <button type="submit" disabled={!draft.trim() || adding} aria-label="Add"
+                  className="px-2 rounded-lg bg-primary text-primary-foreground disabled:opacity-40 transition-base">
+                  <Plus size={15} />
+                </button>
+              </form>
   );
 
   return (
@@ -97,18 +111,9 @@ export function CalendarSidePanel({ bankTasks, libraryTasks, weekLabel, gcalConn
             {tabBtn('library', 'Task Library', libraryTasks.length)}
           </div>
 
+          {addForm}
           {tab === 'bank' && (
             <>
-              <form onSubmit={e => { e.preventDefault(); void add(); }} className="flex gap-1.5 mb-2">
-                <input
-                  value={draft} onChange={e => setDraft(e.target.value)} placeholder="Add a task…" dir="auto"
-                  className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-border bg-card text-[13px] outline-none focus:border-primary/50"
-                />
-                <button type="submit" disabled={!draft.trim() || adding} aria-label="Add"
-                  className="px-2 rounded-lg bg-primary text-primary-foreground disabled:opacity-40 transition-base">
-                  <Plus size={15} />
-                </button>
-              </form>
               <div className="flex flex-col gap-1.5">
                 {bankTasks.length === 0 && <div className="text-xs text-muted-foreground py-2">No tasks waiting this week.</div>}
                 {bankTasks.map(t => (

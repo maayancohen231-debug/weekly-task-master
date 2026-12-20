@@ -1501,6 +1501,14 @@ function Planner({ onNavigateAcademic, onNavigateGantt, panel = false }: { onNav
   }, [tasks, setTasks, removeSyncedEvents]);
 
   const addLibraryTask = useCallback((t: LibraryTask) => setLibraryTasks(prev => [t, ...prev]), [setLibraryTasks]);
+  // Her ask (R-2147): "Travel time" at the top of the library. Fixed id, so
+  // cloud sync merges it instead of adding a copy per device; added once.
+  useEffect(() => {
+    const FLAG = 'lib:travel-time-added';
+    try { if (localStorage.getItem(FLAG)) return; localStorage.setItem(FLAG, '1'); } catch { return; }
+    setLibraryTasks(prev => prev.some(t => t.id === 'travel-time' || t.content.trim().toLowerCase() === 'travel time')
+      ? prev : [{ id: 'travel-time', content: 'Travel time' }, ...prev]);
+  }, [setLibraryTasks]);
   const deleteLibraryTask = useCallback((id: string) => setLibraryTasks(prev => prev.filter(t => t.id !== id)), [setLibraryTasks]);
   const setLibraryTaskColor = useCallback((id: string, color: TaskColor) => setLibraryTasks(prev => prev.map(t => t.id === id ? { ...t, color } : t)), [setLibraryTasks]);
   const setLibraryTaskDuration = useCallback((id: string, durationMinutes: number | undefined) => setLibraryTasks(prev => prev.map(t => t.id === id ? { ...t, durationMinutes } : t)), [setLibraryTasks]);
@@ -1761,6 +1769,10 @@ function Planner({ onNavigateAcademic, onNavigateGantt, panel = false }: { onNav
         weekLabel={getWeekRange(weekStart)}
         gcalConnected={gcalConnected}
         onAddTask={addUnscheduledTask}
+        onAddLibraryTask={async text => {
+          const content = await translateText(text);
+          addLibraryTask({ id: Math.random().toString(36).slice(2, 11), content, originalText: /[\u0590-\u05FF]/.test(text) ? text : undefined });
+        }}
         notices={pendingCalendarAsk && (
           <div className="mx-3 mb-2 px-3 py-2.5 bg-primary/10 rounded-xl text-xs flex flex-col gap-2">
             <span className="break-words text-foreground/80" dir="auto">
