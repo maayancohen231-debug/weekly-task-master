@@ -30,12 +30,14 @@ import { categoryOf, useHiddenCategories } from '@/lib/espresso';
 import { DayListView } from '@/components/DayListView';
 import { CalendarKeywordsModal } from '@/components/CalendarKeywordsModal';
 import { StudyDeadlinesPanel } from '@/components/UniversityStudies';
+import { CalendarSidePanel } from '@/components/CalendarSidePanel';
+import type { PanelDragPayload } from '@/lib/panelDrag';
 import { CloudSyncButton } from '@/components/CloudSyncButton';
 import { onCloudApplied, startCloudSync } from '@/services/cloudSync';
 import { WEEK_IMPORT_ID_PREFIX, WEEK_IMPORT_WEEK, resyncWeekImport, weekImportResyncPending } from '@/lib/weekImport';
 import { translateText } from '@/lib/translate';
 import { parseQuickEventText } from '@/lib/parseQuickEvent';
-import { parseSlotId, BANK_ID, startAfterEndsIn, timeToMinutes } from '@/lib/calendar-grid';
+import { parseSlotId, slotId, BANK_ID, startAfterEndsIn, timeToMinutes } from '@/lib/calendar-grid';
 import {
   DAYS, DAY_INDEX_TO_ID, getWeekSunday, getWeekKey, formatDayDate, getMonthYear, getWeekRange, nextStatus,
   formatLocalDateTime, timeOnDay,
@@ -185,15 +187,16 @@ function getRealId(id: string): string {
 // ── App shell — only handles page routing, no other hooks ────────────────────
 
 export default function App() {
-  const [page, setPage] = useState<'planner' | 'academic' | 'gantt'>(() => {
+  const [page, setPage] = useState<'planner' | 'academic' | 'gantt' | 'panel'>(() => {
     if (typeof window === 'undefined') return 'planner';
+    if (window.location.hash === '#panel') return 'panel';
     if (window.location.hash === '#gantt') return 'gantt';
     if (window.location.hash === '#studies') return 'academic';
     return 'planner';
   });
 
   useEffect(() => {
-    const want = page === 'gantt' ? '#gantt' : page === 'academic' ? '#studies' : '';
+    const want = page === 'gantt' ? '#gantt' : page === 'academic' ? '#studies' : page === 'panel' ? '#panel' : '';
     if (window.location.hash !== want) history.replaceState(null, '', want || window.location.pathname + window.location.search);
   }, [page]);
 
@@ -201,6 +204,15 @@ export default function App() {
     return (
       <ErrorBoundary>
         <GoalsGantt onBack={() => setPage('planner')} />
+      </ErrorBoundary>
+    );
+  }
+
+  // Inside the Chrome extension's side panel on Google Calendar (R-2147).
+  if (page === 'panel') {
+    return (
+      <ErrorBoundary>
+        <Planner panel onNavigateAcademic={() => window.open('/#studies', '_blank')} onNavigateGantt={() => window.open('/#gantt', '_blank')} />
       </ErrorBoundary>
     );
   }
@@ -222,7 +234,7 @@ export default function App() {
 
 // ── Planner — all hooks live here ────────────────────────────────────────────
 
-function Planner({ onNavigateAcademic, onNavigateGantt }: { onNavigateAcademic: () => void; onNavigateGantt: () => void }) {
+function Planner({ onNavigateAcademic, onNavigateGantt, panel = false }: { onNavigateAcademic: () => void; onNavigateGantt: () => void; panel?: boolean }) {
   const [weekStartRaw, setWeekStart] = useState(() => getWeekSunday(new Date()));
 
   // "Today" was previously frozen at mount (useMemo with no real time
@@ -1002,7 +1014,7 @@ function Planner({ onNavigateAcademic, onNavigateGantt }: { onNavigateAcademic: 
   // Creates a task directly scheduled on the calendar grid — clicking an
   // empty slot, rather than only being able to add via the Task Bank and
   // then drag it onto a time.
-  const addScheduledTask = useCallback(async (dayId: string, time: string, text: string) => {
+  const addScheduledTask = useCallback(async (dayId: string, time: string, text: string, duration = 30) => {
     if (!text.trim()) return;
     const translated = await translateText(text);
     const newId = genId();
@@ -1010,10 +1022,10 @@ function Planner({ onNavigateAcademic, onNavigateGantt }: { onNavigateAcademic: 
       id: newId, content: translated,
       originalText: /[֐-׿]/.test(text) ? text : undefined,
       status: 'none', color: 'none', dayId, isDaily: false, sortOrder: prev.length,
-      startTime: time, durationMinutes: 30, isCalendarOnly: true,
+      startTime: time, durationMinutes: duration, isCalendarOnly: true,
     }]);
     const dayIndex = DAYS.findIndex(d => d.id === dayId);
-    syncTaskToCalendar(newId, translated, dayIndex, time, 30);
+    syncTaskToCalendar(newId, translated, dayIndex, time, duration);
   }, [setTasks, syncTaskToCalendar]);
 
   // Freeform "quick add" from the sidebar chat box — parses a note like
@@ -1704,6 +1716,71 @@ function Planner({ onNavigateAcademic, onNavigateGantt }: { onNavigateAcademic: 
   }, [activeId, busyEventsByDay]);
 
   const activeLib = activeId ? libraryTasks.find(lt => lt.id === activeId) : null;
+
+  // ── Google Calendar side panel (R-2147) ─────────────────────────────────
+  // The extension's panel page relays two messages from calendar.google.com:
+  // the week Google Calendar shows (the panel follows it, so its bank is that
+  // week's bank), and a drop of a panel item on a day + time, which goes
+  // through the same path as a drop on the planner's own grid.
+  const panelDropRef = useRef<(p: PanelDragPayload, date: string, time: string) => string | null>(() => null);
+  panelDropRef.current = (p, date, time) => {
+    if (!gcalConnected) return 'Google Calendar is not connected in the planner.';
+    const d = new Date(`${date}T00:00:00`);
+    if (Number.isNaN(d.getTime()) || !/^\d{2}:\d{2}$/.test(time)) return 'Could not read the day or time.';
+    if (getWeekKey(getWeekSunday(d)) !== weekKey) return 'Drop it on the week shown in the panel.';
+    const dayId = DAY_INDEX_TO_ID[d.getDay()];
+    if (p.kind === 'new') { void addScheduledTask(dayId, time, p.title, p.duration); return null; }
+    const known = p.kind === 'lib' ? libraryTasks.some(l => l.id === p.id) : tasks.some(t => t.id === getRealId(p.id));
+    if (!known) return 'That item is no longer in the panel.';
+    handleDragEnd({ active: { id: p.id }, over: { id: slotId(dayId, time) } } as unknown as DragEndEvent);
+    return null;
+  };
+  useEffect(() => {
+    if (!panel) return;
+    const onMsg = (e: MessageEvent) => {
+      if (e.source !== window.parent || !/^chrome-extension:\/\//.test(e.origin)) return;
+      const m = e.data as { type?: string; reqId?: string; date?: string; time?: string; payload?: PanelDragPayload };
+      if (m?.type === 'wtm-week' && m.date) {
+        const d = new Date(`${m.date}T00:00:00`);
+        if (!Number.isNaN(d.getTime())) setWeekStart(getWeekSunday(d));
+      } else if (m?.type === 'wtm-drop' && m.payload && m.date && m.time) {
+        const error = panelDropRef.current(m.payload, m.date, m.time);
+        (e.source as Window).postMessage({ type: 'wtm-drop-result', reqId: m.reqId, ok: !error, error }, e.origin);
+      }
+    };
+    window.addEventListener('message', onMsg);
+    window.parent.postMessage({ type: 'wtm-panel-ready' }, '*');
+    return () => window.removeEventListener('message', onMsg);
+  }, [panel]);
+
+  if (panel) {
+    return (
+      <CalendarSidePanel
+        bankTasks={bankTasksForPanel}
+        libraryTasks={libraryTasks}
+        weekLabel={getWeekRange(weekStart)}
+        gcalConnected={gcalConnected}
+        onAddTask={addUnscheduledTask}
+        notices={pendingCalendarAsk && (
+          <div className="mx-3 mb-2 px-3 py-2.5 bg-primary/10 rounded-xl text-xs flex flex-col gap-2">
+            <span className="break-words text-foreground/80" dir="auto">
+              Which calendar should <span className="font-semibold" dir="auto">"{pendingCalendarAsk.content}"</span> go to?
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {calendarsByUse.map(cal => (
+                <button key={cal.id} onClick={() => resolvePendingCalendarAsk(cal.id)}
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-card border border-border hover:border-primary/40 transition-base">
+                  <span className="shrink-0 w-2 h-2 rounded-full" style={{ backgroundColor: cal.backgroundColor ?? '#999' }} />
+                  <English text={cal.summary} />
+                </button>
+              ))}
+              <button onClick={skipPendingCalendarAsk} className="px-2.5 py-1 rounded-lg text-[11px] text-muted-foreground hover:text-foreground">Default</button>
+            </div>
+          </div>
+        )}
+      />
+    );
+  }
 
   return (
     <div className="h-screen app-bg text-foreground font-sans flex flex-col overflow-hidden">

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useReloadOnExternalChange } from '@/lib/useReloadOnExternalChange';
+import { setPanelDragData, type PanelDragPayload } from '@/lib/panelDrag';
 import {
   AlertTriangle, BookOpen, CalendarClock, CalendarDays, Check, ChevronDown, ChevronUp,
   Circle, Clock, Eye, FileText, GraduationCap, ListChecks, Plus, Trash2, Video,
@@ -838,7 +839,11 @@ export function UniversityStudies() {
 const DUE_SOON_DAYS = 3;
 
 /** Shown in the planner's side column: assignments/exams not yet submitted that are due within 3 days (or overdue up to a week). */
-export function StudyDeadlinesPanel({ onOpenStudies }: { onOpenStudies: () => void }) {
+export function StudyDeadlinesPanel({ onOpenStudies, dragPayload }: {
+  onOpenStudies: () => void;
+  /** Google Calendar side panel (R-2147): rows become natively draggable. */
+  dragPayload?: (title: string) => PanelDragPayload;
+}) {
   const [state, setState] = useState<StudiesState>(loadState);
   useReloadOnExternalChange(STORAGE_KEY, () => setState(loadState()));
   // Pick up marks made on the studies screen when coming back to this page.
@@ -877,7 +882,10 @@ export function StudyDeadlinesPanel({ onOpenStudies }: { onOpenStudies: () => vo
           const when = n < 0 ? `Overdue · ${fmtDM(i.date)}` : n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : `In ${n} days · ${fmtDM(i.date)}`;
           const what = i.kind === 'exam' ? 'Exam' : i.custom ? i.label : `Assignment ${i.label.replace('Assignment ', '')}`;
           return (
-            <div key={i.id} className={`flex items-center gap-2 px-2.5 py-2 rounded-xl border transition-base ${done ? 'bg-[hsl(152_22%_96%)] border-[hsl(152_18%_87%)] dark:bg-[hsl(152_20%_14%)] dark:border-[hsl(152_15%_24%)]' : n <= 0 ? 'bg-[hsl(var(--status-red-bg))] border-transparent' : 'bg-muted/40 border-transparent'}`}>
+            <div key={i.id}
+              draggable={!!dragPayload && !done}
+              onDragStart={dragPayload ? e => setPanelDragData(e, dragPayload(`Work on ${what} · ${COURSE_EN[i.course] ?? COURSES[i.course].name}`)) : undefined}
+              className={`flex items-center gap-2 px-2.5 py-2 rounded-xl border transition-base ${dragPayload && !done ? 'cursor-grab ' : ''}${done ? 'bg-[hsl(152_22%_96%)] border-[hsl(152_18%_87%)] dark:bg-[hsl(152_20%_14%)] dark:border-[hsl(152_15%_24%)]' : n <= 0 ? 'bg-[hsl(var(--status-red-bg))] border-transparent' : 'bg-muted/40 border-transparent'}`}>
               <button
                 onClick={() => toggle(i.id)}
                 title={done ? 'Undo "submitted"' : 'Mark as submitted'}
