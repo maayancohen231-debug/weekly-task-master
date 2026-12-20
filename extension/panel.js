@@ -14,7 +14,7 @@ window.addEventListener('message', e => {
     else askTabForWeek();
   } else if (e.data.type === 'wtm-drop-result') {
     const done = waiting.get(e.data.reqId);
-    if (done) { waiting.delete(e.data.reqId); done({ ok: e.data.ok, error: e.data.error }); }
+    if (done) { waiting.delete(e.data.reqId); done({ ok: e.data.ok, error: e.data.error, minutes: e.data.minutes, ask: e.data.ask }); }
   }
 });
 

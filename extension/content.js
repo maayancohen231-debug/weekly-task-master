@@ -95,6 +95,28 @@
   window.addEventListener('dragleave', e => { if (!e.relatedTarget) hideMarker(); }, true);
   window.addEventListener('dragend', hideMarker, true);
 
+  // Google Calendar shows an event made elsewhere only after its next refresh,
+  // which can take a while. Until then, show the booked block right away.
+  function placeholder(col, title, time, minutes) {
+    const [h, m] = time.split(':').map(Number);
+    const start = h * 60 + m;
+    if (getComputedStyle(col).position === 'static') col.style.position = 'relative';
+    const el = document.createElement('div');
+    el.className = 'wtm-placeholder';
+    el.style.top = `${(start / 1440) * 100}%`;
+    el.style.height = `${(Math.min(minutes, 1440 - start) / 1440) * 100}%`;
+    el.textContent = `${title} · ${time}`;
+    col.appendChild(el);
+    // Ask Google Calendar to refresh, as it does when the window comes back into focus.
+    window.dispatchEvent(new Event('focus'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    const started = Date.now();
+    const check = setInterval(() => {
+      const real = [...col.querySelectorAll('[data-eventid]')].some(n => n.textContent.includes(title));
+      if (real || !el.isConnected || Date.now() - started > 120000) { clearInterval(check); el.remove(); }
+    }, 1000);
+  }
+
   window.addEventListener('drop', e => {
     hideMarker();
     const dt = e.dataTransfer;
@@ -115,7 +137,8 @@
     const { time } = timeAt(col, e.clientY);
     if (!date) { toast('Could not tell which day this is.', false); return; }
     chrome.runtime.sendMessage({ type: 'wtm-drop', payload, date, time }).then(res => {
-      if (res && res.ok) toast(`Booked: ${payload.title} · ${time}`, true);
+      if (res && res.ok && res.ask) { toast(`Pick a calendar for "${payload.title}" at the top of the panel ←`, false); placeholder(col, payload.title, time, res.minutes || 30); }
+      else if (res && res.ok) { toast(`Booked: ${payload.title} · ${time}`, true); placeholder(col, payload.title, time, res.minutes || 30); }
       else toast((res && res.error) || 'Open the tasks panel and try again.', false);
     }).catch(() => toast('Open the tasks panel and try again.', false));
   }, true);

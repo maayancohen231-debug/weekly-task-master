@@ -1744,6 +1744,21 @@ function Planner({ onNavigateAcademic, onNavigateGantt, panel = false }: { onNav
   // week's bank), and a drop of a panel item on a day + time, which goes
   // through the same path as a drop on the planner's own grid.
   const panelDropRef = useRef<(p: PanelDragPayload, date: string, time: string) => string | null>(() => null);
+  // How long the dropped block is, so the extension can show it on Google Calendar at once.
+  const panelMinutes = (p: PanelDragPayload): number => p.kind === 'new' ? p.duration
+    : p.kind === 'lib' ? (libraryTasks.find(l => l.id === p.id)?.durationMinutes ?? 30)
+    : (tasks.find(t => t.id === getRealId(p.id))?.durationMinutes ?? 30);
+  const panelMinutesRef = useRef(panelMinutes);
+  panelMinutesRef.current = panelMinutes;
+  // Whether the drop will wait for her to pick a calendar in the panel.
+  const panelNeedsAsk = (p: PanelDragPayload): boolean => {
+    if (calendars.length <= 1) return false;
+    if (p.kind === 'lib') { const l = libraryTasks.find(x => x.id === p.id); if (l?.calendarId || l?.calendarName) return false; }
+    if (p.kind === 'task') { const t = tasks.find(x => x.id === getRealId(p.id)); if (t?.calendarId) return false; }
+    return !resolveLearnedOrRuleMatch(p.title, calendars, learnedCalendarKeywords);
+  };
+  const panelNeedsAskRef = useRef(panelNeedsAsk);
+  panelNeedsAskRef.current = panelNeedsAsk;
   panelDropRef.current = (p, date, time) => {
     if (!gcalConnected) return 'Google Calendar is not connected in the planner.';
     const d = new Date(`${date}T00:00:00`);
@@ -1773,7 +1788,7 @@ function Planner({ onNavigateAcademic, onNavigateGantt, panel = false }: { onNav
         if (!Number.isNaN(d.getTime())) setWeekStart(getWeekSunday(d));
       } else if (m?.type === 'wtm-drop' && m.payload && m.date && m.time) {
         const error = panelDropRef.current(m.payload, m.date, m.time);
-        (e.source as Window).postMessage({ type: 'wtm-drop-result', reqId: m.reqId, ok: !error, error }, e.origin);
+        (e.source as Window).postMessage({ type: 'wtm-drop-result', reqId: m.reqId, ok: !error, error, minutes: error ? undefined : panelMinutesRef.current(m.payload), ask: !error && panelNeedsAskRef.current(m.payload) }, e.origin);
       }
     };
     window.addEventListener('message', onMsg);
