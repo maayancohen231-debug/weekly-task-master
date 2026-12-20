@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Weekly Task Master in Google Calendar",
   "description": "Your task bank, assignments and library in a side panel on Google Calendar. Drag a task onto a time to book it.",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "permissions": ["sidePanel", "storage"],
   "host_permissions": [
     "https://calendar.google.com/*",

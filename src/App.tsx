@@ -1507,7 +1507,13 @@ function Planner({ onNavigateAcademic, onNavigateGantt, panel = false }: { onNav
     const FLAG = 'lib:travel-time-added';
     try { if (localStorage.getItem(FLAG)) return; localStorage.setItem(FLAG, '1'); } catch { return; }
     setLibraryTasks(prev => prev.some(t => t.id === 'travel-time' || t.content.trim().toLowerCase() === 'travel time')
-      ? prev : [{ id: 'travel-time', content: 'Travel time' }, ...prev]);
+      ? prev : [{ id: 'travel-time', content: 'Travel time', durationMinutes: 90 }, ...prev]);
+  }, [setLibraryTasks]);
+  // Travel time is an hour and a half (her ask); fixes the copy added before that.
+  useEffect(() => {
+    const FLAG = 'lib:travel-time-90';
+    try { if (localStorage.getItem(FLAG)) return; localStorage.setItem(FLAG, '1'); } catch { return; }
+    setLibraryTasks(prev => prev.map(t => t.id === 'travel-time' && !t.durationMinutes ? { ...t, durationMinutes: 90 } : t));
   }, [setLibraryTasks]);
   const deleteLibraryTask = useCallback((id: string) => setLibraryTasks(prev => prev.filter(t => t.id !== id)), [setLibraryTasks]);
   const setLibraryTaskColor = useCallback((id: string, color: TaskColor) => setLibraryTasks(prev => prev.map(t => t.id === id ? { ...t, color } : t)), [setLibraryTasks]);
@@ -1736,6 +1742,13 @@ function Planner({ onNavigateAcademic, onNavigateGantt, panel = false }: { onNav
     const d = new Date(`${date}T00:00:00`);
     if (Number.isNaN(d.getTime()) || !/^\d{2}:\d{2}$/.test(time)) return 'Could not read the day or time.';
     if (getWeekKey(getWeekSunday(d)) !== weekKey) return 'Drop it on the week shown in the panel.';
+    // One drop books once, even if two panels (two windows) both got it (R-2147).
+    const dropKey = `${p.kind}:${'id' in p ? p.id : p.title}:${date}:${time}`;
+    try {
+      const last = JSON.parse(localStorage.getItem('panel:last-drop') ?? 'null');
+      if (last && last.key === dropKey && Date.now() - last.at < 10000) return null;
+      localStorage.setItem('panel:last-drop', JSON.stringify({ key: dropKey, at: Date.now() }));
+    } catch { /* storage blocked: book anyway */ }
     const dayId = DAY_INDEX_TO_ID[d.getDay()];
     if (p.kind === 'new') { void addScheduledTask(dayId, time, p.title, p.duration); return null; }
     const known = p.kind === 'lib' ? libraryTasks.some(l => l.id === p.id) : tasks.some(t => t.id === getRealId(p.id));

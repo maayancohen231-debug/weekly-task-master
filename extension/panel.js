@@ -22,13 +22,24 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || !sender.tab) return;
   if (msg.type === 'wtm-week') { lastWeek = msg.date; toApp(msg); return; }
   if (msg.type === 'wtm-drop') {
+    // Only the panel in the same window as the calendar tab books the drop,
+    // so a panel open in another window does not book it a second time.
+    chrome.windows.getCurrent().then(w => {
+      if (w.id !== sender.tab.windowId) return;
+      relayDrop(msg, sendResponse);
+    }).catch(() => relayDrop(msg, sendResponse));
+    return true; // answer later
+  }
+});
+
+function relayDrop(msg, sendResponse) {
+  {
     const reqId = Math.random().toString(36).slice(2);
     waiting.set(reqId, sendResponse);
     setTimeout(() => { if (waiting.delete(reqId)) sendResponse({ ok: false, error: 'The panel did not answer. Reopen it and try again.' }); }, 8000);
     toApp({ ...msg, reqId });
-    return true; // answer later
   }
-});
+}
 
 function askTabForWeek() {
   chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
