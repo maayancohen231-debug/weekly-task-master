@@ -1509,6 +1509,13 @@ function Planner({ onNavigateAcademic, onNavigateGantt, panel = false }: { onNav
     setLibraryTasks(prev => prev.some(t => t.id === 'travel-time' || t.content.trim().toLowerCase() === 'travel time')
       ? prev : [{ id: 'travel-time', content: 'Travel time', durationMinutes: 90 }, ...prev]);
   }, [setLibraryTasks]);
+  // Her ask (R-2147): a Punct development & ongoing tasks block in the library, on the PUNCT calendar.
+  useEffect(() => {
+    const FLAG = 'lib:punct-dev-added';
+    try { if (localStorage.getItem(FLAG)) return; localStorage.setItem(FLAG, '1'); } catch { return; }
+    setLibraryTasks(prev => prev.some(t => t.id === 'punct-dev-ongoing')
+      ? prev : [{ id: 'punct-dev-ongoing', content: 'Punct // Development & ongoing tasks', durationMinutes: 60, calendarName: 'PUNCT' }, ...prev]);
+  }, [setLibraryTasks]);
   // Travel time is an hour and a half (her ask); fixes the copy added before that.
   useEffect(() => {
     const FLAG = 'lib:travel-time-90';
