@@ -46,7 +46,7 @@ async function translate(text) {
       });
       const data = res.ok ? await res.json() : null;
       const out = data && typeof data.translated === 'string' && data.translated ? fixBrand(data.translated) : null;
-      if (out && out !== text) { c[text] = out; chrome.storage.local.set({ [TR_KEY]: c }).catch(() => {}); }
+      if (out && out !== text) { c[text] = out; try { chrome.storage.local.set({ [TR_KEY]: c }).catch(() => {}); } catch {} }
       return out;
     } catch { return null; } finally { trPending.delete(text); }
   })();
