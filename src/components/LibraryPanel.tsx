@@ -6,7 +6,7 @@ import { Plus, Trash2, GripVertical, Palette, Clock, Hourglass } from 'lucide-re
 import { translateText } from '@/lib/translate';
 import type { LibraryTask, TaskColor } from '@/lib/task-types';
 import { TASK_COLORS } from '@/lib/task-types';
-import { colorDotClasses, colorBorderOverrides } from '@/lib/task-styles';
+import { colorDotClasses } from '@/lib/task-styles';
 
 const DURATION_OPTIONS = [15, 30, 45, 60, 90, 120];
 
@@ -32,7 +32,7 @@ function DraggableLibraryItem({
     <div
       ref={setNodeRef}
       style={style}
-      className={`group flex items-center gap-2 px-3 py-2 bg-card rounded-lg border border-border hover:shadow-hover transition-base ${colorBorderOverrides[taskColor]}`}
+      className="group flex items-center gap-2 px-0 py-2.5 border-0 border-b border-border hover:bg-muted/40 transition-base"
     >
       <button
         {...attributes}
@@ -62,7 +62,7 @@ function DraggableLibraryItem({
         </span>
       )}
 
-      <div className="opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 flex items-center gap-0.5 transition-base">
+      <div className="flex items-center gap-0.5 transition-base [@media(hover:hover)]:hidden [@media(hover:hover)]:group-hover:flex">
         <div ref={durationRef} className="relative">
           <button
             onClick={(e) => { e.stopPropagation(); setShowDurationPicker(v => !v); }}

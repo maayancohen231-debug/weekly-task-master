@@ -5,7 +5,8 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useExclusivePopup } from '@/lib/useExclusivePopup';
 import { createPortal } from 'react-dom';
 import type { Task, TaskColor } from '@/lib/task-types';
-import { categoryStyle } from '@/lib/espresso';
+import { eventTag } from '@/lib/espresso';
+import { EventCardBody } from './EventCardBody';
 import { PX_PER_MINUTE as BASE_PX_PER_MINUTE, timeToMinutes, minutesToTime } from '@/lib/calendar-grid';
 import { matchCalendarName, type GCalCalendar, type SyncedEventInfo } from '@/services/googleCalendar';
 import { usePortalPosition } from '@/lib/usePortalPosition';
@@ -93,13 +94,6 @@ export function CalendarTaskBlock({
   const durationMin = task.durationMinutes ?? 30;
   // Up to an hour: one line, title + start time. Longer: title, then the time range.
   const short = durationMin <= 60 || displayHeight < 44;
-  // As many title lines as the block's height holds (R-1302: no more "Mornin..."
-  // when a second line fits). Short blocks put the start time after the title,
-  // so the title keeps the room and the time is what gets cut first.
-  const shortLines = Math.max(1, Math.floor((displayHeight - 6) / 15));
-  const tallLines = Math.max(1, Math.floor((displayHeight - 14 - 16) / 15.6));
-  // Whole words only: in a narrow side-by-side block a long word is clipped, never split as "Mornin g".
-  const clamp = (n: number): React.CSSProperties => ({ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: n, overflow: 'hidden', overflowWrap: 'normal', wordBreak: 'normal' });
   // Clamped to 23:59 so a task whose stored duration already pushes past
   // midnight (old data from before resizing was capped, see handleResizeStart
   // below) can't display as "26:00" — minutesToTime has no day wraparound.
@@ -116,8 +110,8 @@ export function CalendarTaskBlock({
     if (task.calendarId) return calendars.find(c => c.id === task.calendarId);
     return matchCalendarName(task.content, calendars, learnedCalendarKeywords);
   }, [calendars, task.calendarId, task.content, learnedCalendarKeywords]);
-  // Espresso (R-439): fixed colour by the calendar's category, no colour picker.
-  const cat = categoryStyle(resolvedCalendar?.summary);
+  // Redesign 2026-12-29: white card; the tag comes from the calendar, else the title prefix.
+  const { tag, title: cardTitle } = eventTag(resolvedCalendar?.summary, shownContent);
 
   // Side-by-side overlapping events are intentionally narrower than the
   // column (each gets an equal slice) — but that also means their text is
@@ -152,9 +146,10 @@ export function CalendarTaskBlock({
       // Near-opaque, not the old 0.85: a translucent background lets whatever
       // renders underneath (another block's text, in an overlap cluster) show
       // through instead of being cleanly hidden by a higher z-index.
-      backgroundColor: cat.bg,
-      color: cat.fg,
-      boxShadow: cat.ring ? `inset 0 0 0 1px ${cat.ring}` : undefined,
+      backgroundColor: '#FFFFFF',
+      color: 'hsl(var(--foreground))',
+      border: `1px solid ${isEditing ? '#9E5F4E' : '#EDE6E0'}`,
+      outline: isEditing ? '1px solid #9E5F4E' : undefined,
     };
 
   const saveEdit = () => {
@@ -213,7 +208,7 @@ export function CalendarTaskBlock({
   return (
     <div
       ref={setRootRef}
-      style={isOverlay ? { ...style, backgroundColor: cat.bg, color: cat.fg } : style}
+      style={isOverlay ? { ...style, backgroundColor: '#FFFFFF', border: '1px solid #9E5F4E' } : style}
       {...attributes}
       {...listeners}
       onClick={() => {
@@ -230,31 +225,23 @@ export function CalendarTaskBlock({
       }}
       onMouseEnter={() => setIsFront(true)}
       onMouseLeave={() => setIsFront(false)}
-      title={`${task.content || '(No title)'} · ${task.startTime ?? ''}${endTime ? `–${endTime}` : ''}`}
-      className={`group ${isOverlay ? '' : 'absolute'} rounded-[8px] ${short ? 'px-[9px] py-[3px]' : 'px-[9px] py-[7px]'} cursor-grab active:cursor-grabbing ${isDragging ? '' : 'transition-base'} ${isOverlay ? 'shadow-overlay scale-[1.02]' : 'hover:brightness-[0.97]'}`}
+      title={`${cardTitle || '(No title)'} · ${task.startTime ?? ''}${endTime ? `–${endTime}` : ''}`}
+      className={`group ${isOverlay ? '' : 'absolute'} ${short ? 'px-2 py-[3px]' : 'px-2 py-2'} cursor-grab active:cursor-grabbing ${isDragging ? '' : 'transition-base'} ${isOverlay ? '' : 'hover:border-[#D8D0C9]'}`}
     >
       {/* h-full + overflow-hidden clips wrapped text to the block's own height —
           without it, a wrapped multi-line title on a short (30min) block spills
           past its own box and paints over whatever renders after it in the DOM. */}
-      <div className="overflow-hidden h-full">
-        {short ? (
-          <p dir="auto" style={clamp(shortLines)} className="text-[12px] leading-[1.25]">
-            {task.isDaily && <Repeat size={10} className="inline mr-1 -mt-0.5 opacity-60" />}
-            {task.isWeekly && <Repeat1 size={10} className="inline mr-1 -mt-0.5 opacity-60" />}
-            <span className={`font-medium ${task.content ? '' : 'italic opacity-60'}`}>{shownContent || '(No title)'}</span>
-            {' '}<span className="whitespace-nowrap text-[11px] opacity-75">{task.startTime}</span>
-          </p>
-        ) : (
-          <>
-            <p dir="auto" style={clamp(tallLines)} className={`text-[12px] font-medium leading-[1.3] ${task.content ? '' : 'italic opacity-60'}`}>
-              {task.isDaily && <Repeat size={10} className="inline mr-1 -mt-0.5 opacity-60" />}
-              {task.isWeekly && <Repeat1 size={10} className="inline mr-1 -mt-0.5 opacity-60" />}
-              {shownContent || '(No title)'}
-            </p>
-            <p className="mt-0.5 text-[11px] opacity-75 truncate">{task.startTime}{endTime ? `–${endTime}` : ''}</p>
-          </>
-        )}
-      </div>
+      <EventCardBody
+        title={cardTitle}
+        hasTitle={!!task.content}
+        tag={tag}
+        startLabel={task.startTime}
+        height={displayHeight}
+        icons={<>
+          {task.isDaily && <Repeat size={10} className="inline mr-1 -mt-0.5 opacity-60" />}
+          {task.isWeekly && <Repeat1 size={10} className="inline mr-1 -mt-0.5 opacity-60" />}
+        </>}
+      />
 
       {/* A solid chip, not bg-inherit — stacking a translucent background on top of the
           block's own translucent background double-composites into a visibly lighter,

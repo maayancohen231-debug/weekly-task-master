@@ -4,7 +4,8 @@ import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Trash2, Pencil, CalendarClock } from 'lucide-react';
 import type { GCalBusyEvent, GCalCalendar } from '@/services/googleCalendar';
-import { categoryStyle } from '@/lib/espresso';
+import { eventTag } from '@/lib/espresso';
+import { EventCardBody } from './EventCardBody';
 import { PX_PER_MINUTE as BASE_PX_PER_MINUTE } from '@/lib/calendar-grid';
 import { usePortalPosition } from '@/lib/usePortalPosition';
 import { getDisplayTitle, getOwnOverride, setTitleOverride } from '@/lib/eventTitleOverrides';
@@ -71,15 +72,10 @@ export function GCalBusyBlock({
     setTitleOverride(event.title, text); setRenameVersion(v => v + 1);
   };
   const displayHeight = resizeDeltaPx !== null ? Math.max(20, height + resizeDeltaPx) : height;
-  const cat = categoryStyle(event.calendarName);
+  const { tag, title: cardTitle } = eventTag(event.calendarName, displayTitle ?? '');
   const durationMin = (new Date(event.end).getTime() - new Date(event.start).getTime()) / 60000;
   // Up to an hour: one line, title + start time. Longer: title, then the time range.
   const short = durationMin <= 60 || displayHeight < 44;
-  // See CalendarTaskBlock: as many title lines as the height holds (R-1302).
-  const shortLines = Math.max(1, Math.floor((displayHeight - 6) / 15));
-  const tallLines = Math.max(1, Math.floor((displayHeight - 14 - 16) / 15.6));
-  // Whole words only: in a narrow side-by-side block a long word is clipped, never split as "Mornin g".
-  const clamp = (n: number): React.CSSProperties => ({ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: n, overflow: 'hidden', overflowWrap: 'normal', wordBreak: 'normal' });
   const startLabel = formatEventTime(event.start);
   const rangeLabel = `${startLabel}–${formatEventTime(event.end)}`;
   // See CalendarTaskBlock: side-by-side overlapping blocks are narrower than
@@ -106,9 +102,9 @@ export function GCalBusyBlock({
       zIndex: isDragging || resizeDeltaPx !== null ? 100 : expandOnFront ? 50 : zIndex,
       // Near-opaque so a block with a higher z-index (an overlap secondary)
       // fully occludes whatever renders underneath instead of bleeding through.
-      backgroundColor: cat.bg,
-      color: cat.fg,
-      boxShadow: cat.ring ? `inset 0 0 0 1px ${cat.ring}` : undefined,
+      backgroundColor: '#FFFFFF',
+      color: 'hsl(var(--foreground))',
+      border: '1px solid #EDE6E0',
     };
 
   const handleResizeStart = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -146,23 +142,13 @@ export function GCalBusyBlock({
       onClick={() => setIsFront(true)}
       onMouseEnter={() => setIsFront(true)}
       onMouseLeave={() => setIsFront(false)}
-      title={`${displayTitle || '(No title)'} · ${rangeLabel}`}
-      className={`group rounded-[8px] overflow-hidden ${short ? 'px-[9px] py-[3px]' : 'px-[9px] py-[7px]'} ${isDragging ? '' : 'transition-base'} ${
-        isOverlay ? 'shadow-overlay scale-[1.02]' : ro ? 'cursor-default' : 'cursor-grab active:cursor-grabbing hover:brightness-[0.97]'
+      title={`${cardTitle || '(No title)'} · ${rangeLabel}`}
+      className={`group overflow-hidden ${short ? 'px-2 py-[3px]' : 'px-2 py-2'} ${isDragging ? '' : 'transition-base'} ${
+        isOverlay ? '' : ro ? 'cursor-default' : 'cursor-grab active:cursor-grabbing hover:border-[#D8D0C9]'
       }`}
-      style={{ ...style, ...(isOverlay ? { backgroundColor: cat.bg, color: cat.fg } : {}) }}
+      style={{ ...style, ...(isOverlay ? { backgroundColor: '#FFFFFF', border: '1px solid #9E5F4E' } : {}) }}
     >
-      {short ? (
-        <p dir="auto" style={clamp(shortLines)} className="text-[12px] leading-[1.25]">
-          <span className={`font-medium ${displayTitle ? '' : 'italic opacity-60'}`}>{displayTitle || '(No title)'}</span>
-          {' '}<span className="whitespace-nowrap text-[11px] opacity-75">{startLabel}</span>
-        </p>
-      ) : (
-        <>
-          <p dir="auto" style={clamp(tallLines)} className={`text-[12px] font-medium leading-[1.3] ${displayTitle ? '' : 'italic opacity-60'}`}>{displayTitle || '(No title)'}</p>
-          <p className="mt-0.5 text-[11px] opacity-75 truncate">{rangeLabel}</p>
-        </>
-      )}
+      <EventCardBody title={cardTitle} hasTitle={!!displayTitle} tag={tag} startLabel={startLabel} height={displayHeight} />
       {!isOverlay && (
         <div className="absolute top-0.5 right-0.5 flex items-center gap-0.5 opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100">
           {!ro && calendars && calendars.length > 0 && onSetCalendar && (

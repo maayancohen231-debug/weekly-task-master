@@ -40,24 +40,24 @@ export function TaskSidebarPanel({
   return (
     <div
       ref={setNodeRef}
-      className={`bg-card rounded-2xl shadow-card p-4 transition-base ${isOver ? 'ring-2 ring-primary/20 shadow-hover' : ''}`}
+      className={`transition-base ${isOver ? 'bg-muted/60' : ''}`}
     >
-      <div className="flex items-center gap-1 mb-3 border-b border-border/40">
+      <div className="flex items-stretch mb-3 border-b border-border">
         <button
           onClick={() => setTab('bank')}
-          className={`px-2.5 py-1.5 text-sm font-bold border-b-2 -mb-px transition-base ${
-            tab === 'bank' ? 'text-foreground border-primary' : 'text-muted-foreground/50 border-transparent hover:text-muted-foreground'
+          className={`flex-1 py-2.5 text-[11px] font-semibold uppercase tracking-[0.12em] border-b -mb-px transition-base ${
+            tab === 'bank' ? 'text-foreground border-foreground' : 'text-muted-foreground border-transparent hover:text-foreground'
           }`}
         >
-          Task Bank{tasks.length > 0 ? ` (${tasks.length})` : ''}
+          Task Bank{tasks.length > 0 ? <><br />({tasks.length})</> : null}
         </button>
         <button
           onClick={() => setTab('library')}
-          className={`px-2.5 py-1.5 text-sm font-bold border-b-2 -mb-px transition-base ${
-            tab === 'library' ? 'text-foreground border-primary' : 'text-muted-foreground/50 border-transparent hover:text-muted-foreground'
+          className={`flex-1 py-2.5 text-[11px] font-semibold uppercase tracking-[0.12em] border-b -mb-px transition-base ${
+            tab === 'library' ? 'text-foreground border-foreground' : 'text-muted-foreground border-transparent hover:text-foreground'
           }`}
         >
-          Task Library{libraryTasks.length > 0 ? ` (${libraryTasks.length})` : ''}
+          Library{libraryTasks.length > 0 ? <><br />({libraryTasks.length})</> : null}
         </button>
       </div>
 

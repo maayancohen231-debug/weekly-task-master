@@ -55,7 +55,7 @@ export function MorningBrief({ tasksByWeek, onClose }: Props) {
         onClick={e => e.stopPropagation()}
         className="bg-card rounded-2xl shadow-elevated w-full max-w-xl max-h-[88vh] flex flex-col overflow-hidden"
       >
-        <div className="flex items-center gap-3 px-5 py-4 border-b border-border bg-gradient-to-l from-amber-50 to-card dark:from-amber-950/20">
+        <div className="flex items-center gap-3 px-5 py-4 border-b border-border bg-muted">
           <div className="w-9 h-9 rounded-full bg-amber-100 dark:bg-amber-900/40 flex items-center justify-center shrink-0">
             <Sun size={18} className="text-amber-600" />
           </div>

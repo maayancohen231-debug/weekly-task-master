@@ -59,19 +59,16 @@ export function DayColumn({
   return (
     <div
       ref={setNodeRef}
-      className={`flex-1 min-w-[160px] bg-card rounded-2xl shadow-card flex flex-col transition-base ${
-        isOver ? 'ring-2 ring-primary/20 shadow-hover' : ''
+      className={`flex-1 min-w-[180px] flex flex-col transition-base border-r border-border last:border-r-0 ${
+        isOver ? 'bg-muted/60' : ''
       }`}
     >
-      <div className="px-4 pt-5 pb-3">
-        <div className="flex items-center gap-2">
-          <h3 className="text-[15px] font-bold text-foreground">{label}</h3>
-          {isToday && <span className="w-2 h-2 rounded-full bg-foreground" />}
-        </div>
-        <p className="text-xs text-muted-foreground mt-0.5">{date}</p>
+      <div className="px-4 pt-4 pb-5 text-center">
+        <p className={`font-display ${date.length > 8 ? 'text-[20px]' : 'text-[44px]'} leading-none font-medium ${isToday ? 'text-primary' : 'text-foreground'}`}>{date}</p>
+        <h3 className="font-card text-[20px] mt-1.5 text-foreground">{label}</h3>
       </div>
 
-      <div className="flex-1 px-3 pb-2 flex flex-col gap-2 min-h-[240px] overflow-y-auto scroll-thin">
+      <div className="flex-1 px-4 pb-2 flex flex-col min-h-[240px] overflow-y-auto scroll-thin border-t border-border">
         {tasks.length === 0 && !isEditing && (
           <div className="flex-1 flex flex-col items-center justify-center gap-1.5 py-6 text-center">
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary/50">
@@ -128,7 +125,7 @@ export function DayColumn({
       ) : (
         <button
           onClick={openEditor}
-          className="flex items-center gap-1.5 px-4 py-3.5 text-xs text-muted-foreground/40 hover:text-muted-foreground hover:bg-muted/30 rounded-b-2xl transition-base"
+          className="flex items-center gap-1.5 px-5 py-3.5 text-xs text-muted-foreground hover:text-foreground hover:bg-muted/30 transition-base"
         >
           <Plus size={14} />
           <span>Add task</span>

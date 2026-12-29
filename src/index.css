@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300..700&family=Assistant:wght@300..700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Instrument+Sans:wght@400;500;600&family=Assistant:wght@300..700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -6,26 +6,26 @@
 
 @layer base {
   :root {
-    --background: 34 21% 94%;
-    --foreground: 19 31% 13%;
+    --background: 0 0% 100%;
+    --foreground: 27 14% 10%;
     --card: 0 0% 100%;
-    --card-foreground: 19 31% 13%;
+    --card-foreground: 27 14% 10%;
     --popover: 0 0% 100%;
-    --popover-foreground: 19 31% 13%;
-    --primary: 16 33% 26%;
+    --popover-foreground: 27 14% 10%;
+    --primary: 12 34% 47%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 30 22% 92%;
-    --secondary-foreground: 16 33% 20%;
-    --muted: 32 20% 92%;
-    --muted-foreground: 20 12% 40%;
-    --accent: 30 30% 88%;
-    --accent-foreground: 16 33% 20%;
-    --destructive: 0 55% 52%;
+    --secondary: 28 33% 94%;
+    --secondary-foreground: 27 14% 10%;
+    --muted: 24 33% 94%;
+    --muted-foreground: 17 8% 39%;
+    --accent: 20 49% 88%;
+    --accent-foreground: 27 14% 10%;
+    --destructive: 5 46% 44%;
     --destructive-foreground: 0 0% 100%;
-    --border: 30 18% 87%;
-    --input: 30 18% 90%;
-    --ring: 16 33% 26%;
-    --radius: 0.75rem;
+    --border: 28 18% 87%;
+    --input: 26 17% 82%;
+    --ring: 12 34% 47%;
+    --radius: 0px;
     --status-green: 152 42% 40%;
     --status-green-bg: 152 30% 93%;
     --status-yellow: 40 80% 52%;
@@ -61,21 +61,26 @@
 
 @layer base {
   * { @apply border-border; }
+  html { color-scheme: only light; }
+  /* Redesign 2026-12-29: sharp corners, no shadows, no gradients, always light. */
+  *, *::before, *::after { border-radius: 0 !important; box-shadow: none !important; }
+  :focus-visible { outline: 1px solid #9E5F4E; outline-offset: 1px; }
   body {
     @apply text-foreground antialiased;
-    font-family: 'Outfit', 'Assistant', system-ui, -apple-system, sans-serif;
+    font-family: 'Instrument Sans', 'Assistant', system-ui, -apple-system, sans-serif;
     font-synthesis: none;
-    letter-spacing: -0.01em;
-    background: #F3F0EC;
+    letter-spacing: 0;
+    background: #FFFFFF;
     min-height: 100vh;
   }
 }
 
 @layer utilities {
   .app-bg {
-    background: #F3F0EC;
+    background: #FFFFFF;
   }
-  .espresso-banner { background: linear-gradient(135deg, #CBB4A0, #B99977); }
+  .font-display { font-family: 'Cormorant Garamond', Georgia, serif; }
+  .font-card { font-family: 'Newsreader', Georgia, serif; }
   .line-clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .shadow-card { box-shadow: var(--shadow-card); }
   .shadow-hover { box-shadow: var(--shadow-hover); }

@@ -55,7 +55,7 @@ function SlotCell({ dayId, time, height, onClick }: { dayId: string; time: strin
       ref={setNodeRef}
       onClick={onClick}
       style={{ height }}
-      className={`group/slot flex items-center justify-center border-b ${isBottomEdgeHour ? 'border-border/50' : 'border-border/20'} transition-base cursor-pointer hover:bg-primary/5 ${isOver ? 'bg-primary/10' : ''}`}
+      className={`group/slot flex items-center justify-center border-b ${isBottomEdgeHour ? 'border-border' : 'border-transparent'} transition-base cursor-pointer hover:bg-primary/5 ${isOver ? 'bg-primary/10' : ''}`}
       title="Click to add an event"
     >
       <Plus size={11} className="text-primary/0 [@media(hover:hover)]:group-hover/slot:text-primary/40 transition-base" />
@@ -164,8 +164,12 @@ export function WeekCalendarGrid({
   // right on top of the event that was just moved there. Suppress clicks for
   // a brief window after any drag ends, anywhere in this grid.
   const justDraggedRef = useRef(false);
+  const [dragging, setDragging] = useState(false);
   useDndMonitor({
+    onDragStart: () => setDragging(true),
+    onDragCancel: () => setDragging(false),
     onDragEnd: () => {
+      setDragging(false);
       justDraggedRef.current = true;
       setTimeout(() => { justDraggedRef.current = false; }, 300);
     },
@@ -192,13 +196,16 @@ export function WeekCalendarGrid({
   };
 
   return (
-    <div className="relative flex-1 flex bg-card rounded-2xl shadow-card overflow-hidden min-w-0 min-h-0">
-      <div className="absolute top-1.5 right-1.5 z-40 flex items-center gap-0.5 bg-card/95 rounded-lg shadow-sm-custom border border-border/40 p-0.5">
+    <div className="relative flex-1 flex flex-col bg-card overflow-hidden min-w-0 min-h-0">
+      <p className="h-9 shrink-0 flex items-center justify-center text-[12px] text-muted-foreground">
+        {dragging ? 'Dragging · snaps to 15 minutes · release to schedule' : '\u00A0'}
+      </p>
+      <div className="absolute top-1 right-1 z-40 flex items-center bg-card border border-input">
         <button
           onClick={() => zoomBy(-ZOOM_STEP)}
           disabled={pxPerHour <= ZOOM_MIN}
           title="Zoom out (shorter hours)"
-          className="p-1 text-muted-foreground/50 hover:text-foreground disabled:opacity-30 rounded transition-base"
+          className="p-1.5 text-muted-foreground hover:text-foreground disabled:opacity-30 transition-base"
         >
           <ZoomOut size={13} />
         </button>
@@ -206,25 +213,25 @@ export function WeekCalendarGrid({
           onClick={() => zoomBy(ZOOM_STEP)}
           disabled={pxPerHour >= ZOOM_MAX}
           title="Zoom in (taller hours)"
-          className="p-1 text-muted-foreground/50 hover:text-foreground disabled:opacity-30 rounded transition-base"
+          className="p-1.5 text-muted-foreground hover:text-foreground disabled:opacity-30 transition-base"
         >
           <ZoomIn size={13} />
         </button>
       </div>
 
       <div ref={scrollRef} className="flex-1 overflow-y-auto overflow-x-auto scroll-thin">
-        <div className="flex" style={{ minWidth: gridMinWidth }}>
+        <div className="flex gap-[10px]" style={{ minWidth: gridMinWidth }}>
           {/* Hour axis gutter */}
-          <div className="w-14 shrink-0 sticky left-0 bg-card z-10 border-r border-border/40">
-            <div className="h-[44px] flex items-end justify-center pb-1.5 border-b border-border/40 sticky top-0 z-30 bg-card">
-              <span className="text-[9px] font-medium text-muted-foreground/50">{tzLabel}</span>
+          <div className="w-12 shrink-0 sticky left-0 bg-card z-10">
+            <div className="h-[44px] flex items-end justify-center pb-1.5 sticky top-0 z-30 bg-card">
+              <span className="text-[9px] font-medium text-muted-foreground">{tzLabel}</span>
             </div>
             <div style={{ height: columnHeight }} className="relative">
               {GRID_HOURS.map(hour => (
                 <div
                   key={hour}
                   style={{ top: (hour - GRID_START_HOUR) * 60 * pxPerMinute }}
-                  className="absolute -translate-y-1/2 right-2 text-[10px] text-muted-foreground/60"
+                  className="absolute -translate-y-1/2 right-1 text-[11px] text-muted-foreground tabular-nums"
                 >
                   {String(hour).padStart(2, '0')}:00
                 </div>
@@ -263,18 +270,10 @@ export function WeekCalendarGrid({
             const layout = layoutOverlaps(intervals);
 
             return (
-              <div key={day.id} className={`${days.length === 1 ? 'flex-1 min-w-[240px] max-w-[640px]' : 'flex-1 min-w-[104px]'} border-r border-border/30 last:border-r-0 ${isToday ? 'bg-[#59392D]/[0.03]' : ''}`}>
-                <div className="h-[44px] flex flex-col items-center justify-center gap-0.5 border-b border-border/40 sticky top-0 z-20 bg-card">
-                  <p className={`text-[10px] font-semibold tracking-wide uppercase ${isToday ? 'text-primary' : 'text-muted-foreground'}`}>
-                    {day.label.slice(0, 3)}
-                  </p>
-                  <span
-                    className={`flex items-center justify-center w-7 h-7 rounded-full text-[14px] font-bold transition-base ${
-                      isToday ? 'bg-primary text-primary-foreground' : 'text-foreground'
-                    }`}
-                  >
-                    {dayOfMonth(day.date)}
-                  </span>
+              <div key={day.id} className={`${days.length === 1 ? 'flex-1 min-w-[240px] max-w-[640px]' : 'flex-1 min-w-[104px]'} ${isToday ? 'bg-[#FBF5F1]' : ''}`}>
+                <div className={`h-[44px] flex items-center justify-center gap-1.5 sticky top-0 z-20 ${isToday ? 'bg-[#F1DDD3]' : 'bg-[#F6F0EB]'}`}>
+                  <span className="font-card text-[19px] text-foreground">{day.label.slice(0, 3)}</span>
+                  <span className="font-card text-[19px] text-muted-foreground">{dayOfMonth(day.date)}</span>
                 </div>
 
                 <div style={{ height: columnHeight }} className="relative">
@@ -284,8 +283,8 @@ export function WeekCalendarGrid({
 
                   {isToday && nowTop !== null && (
                     <div style={{ top: nowTop }} className="absolute left-0 right-0 z-10 pointer-events-none flex items-center">
-                      <span className="w-1.5 h-1.5 rounded-full bg-destructive -ml-0.5" />
-                      <div className="flex-1 h-px bg-destructive/70" />
+                      <span className="w-1.5 h-1.5 bg-destructive -ml-0.5" />
+                      <div className="flex-1 h-px bg-destructive" />
                     </div>
                   )}
 
@@ -357,7 +356,7 @@ export function WeekCalendarGrid({
                       className="absolute left-0.5 right-0.5"
                       onClick={e => e.stopPropagation()}
                     >
-                      <div className="bg-card rounded-lg shadow-overlay border border-primary/30 p-1 flex items-center gap-1">
+                      <div className="bg-card border border-primary p-1 flex items-center gap-1">
                         <input
                           ref={quickAddInputRef}
                           value={quickAddValue}

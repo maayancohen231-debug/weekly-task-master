@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import { useExclusivePopup } from '@/lib/useExclusivePopup';
 import { useDraggable } from '@dnd-kit/core';
-import { Plus, Trash2, GripVertical, CheckCircle2, Repeat, Repeat1, Palette, Scissors, Loader2 } from 'lucide-react';
+import { Plus, Trash2, GripVertical, Check, Repeat, Repeat1, Palette, Scissors, Loader2 } from 'lucide-react';
 import type { Task, TaskColor } from '@/lib/task-types';
 import { TASK_COLORS, DAYS } from '@/lib/task-types';
-import { statusClasses, statusBorderClasses, statusIconClasses, colorDotClasses, colorBorderOverrides } from '@/lib/task-styles';
+import { statusClasses, statusBorderClasses, colorDotClasses } from '@/lib/task-styles';
 
 interface BankItemProps {
   task: Task;
@@ -33,17 +33,17 @@ function BankItem({ task, onDelete, onCycleStatus, onToggleDaily, onToggleWeekly
       {...attributes}
       {...listeners}
       onClick={() => onCycleStatus(task.id)}
-      className={`group relative flex flex-col gap-1 px-3 py-2.5 rounded-xl border cursor-grab active:cursor-grabbing ${isDragging ? '' : 'transition-base'} ${statusClasses[task.status]} ${statusBorderClasses[task.status]} ${colorBorderOverrides[taskColor]} shadow-sm-custom hover:shadow-hover`}
+      className={`group relative flex flex-col gap-1 px-0 py-2.5 border-0 border-b cursor-grab active:cursor-grabbing ${isDragging ? '' : 'transition-base'} ${statusClasses[task.status]} ${statusBorderClasses[task.status]}`}
     >
       <div className="flex items-center gap-2">
         <GripVertical size={14} className="shrink-0 text-muted-foreground/20 group-hover:text-muted-foreground/40 transition-base" />
-        <CheckCircle2 size={16} className={`shrink-0 transition-base ${statusIconClasses[task.status]}`} />
+        <span className={`shrink-0 w-4 h-4 border flex items-center justify-center ${task.status === 'none' ? 'border-input bg-card' : 'border-primary bg-primary text-primary-foreground'}`}>{task.status !== 'none' && <Check size={11} strokeWidth={3} />}</span>
 
         <div className="flex-1 min-w-0 flex items-center gap-1">
           {task.isDaily && <Repeat size={10} className="shrink-0 text-primary/50" />}
           {task.isWeekly && <Repeat1 size={10} className="shrink-0 text-primary/50" />}
           {taskColor !== 'none' && <span className={`shrink-0 w-1.5 h-1.5 rounded-full ${colorDotClasses[taskColor]}`} />}
-          <p className={`flex-1 text-[11px] leading-relaxed break-words ${task.status === 'green' ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
+          <p className={`flex-1 text-[13.5px] leading-snug break-words ${task.status === 'green' ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
             {task.content}
           </p>
         </div>

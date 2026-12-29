@@ -76,3 +76,33 @@ export function useHiddenCategories() {
   }, []);
   return { hidden, toggle };
 }
+
+
+/** Small tag on an event card (redesign 2026-12-29): derived from the calendar, else the "Punct //" / "Duvdevan //" title prefix. */
+export type EventTagName = 'Punct' | 'Duvdevan' | 'Call' | 'Shabbat';
+
+export const EVENT_TAG_STYLES: Record<EventTagName, { bg: string; fg: string; dot: string }> = {
+  Punct: { bg: '#F4D9CC', fg: '#6E2F17', dot: '#D9805F' },
+  Duvdevan: { bg: '#D5E0CF', fg: '#2F4A2A', dot: '#7A9A6E' },
+  Call: { bg: '#F1DFB4', fg: '#5C4308', dot: '#C9A227' },
+  Shabbat: { bg: '#EBD5DC', fg: '#6A2C43', dot: '#B06A85' },
+};
+
+const TAG_BY_CALENDAR: Array<[EventTagName, RegExp]> = [
+  ['Shabbat', /shabbat|שבת/i],
+  ['Punct', /punct|פונקט/i],
+  ['Duvdevan', /duvdevan|דובדבן/i],
+  ['Call', /\bcalls?\b|שיחה/i],
+];
+
+const PREFIX_RE = /^\s*(punct|duvdevan)\s*(?:\/\/|:)\s*/i;
+
+/** Tag (or null) for an event, and its title without the "Punct //" / "Duvdevan //" prefix. */
+export function eventTag(calendarName: string | undefined | null, title: string): { tag: EventTagName | null; title: string } {
+  const m = title.match(PREFIX_RE);
+  const shown = m ? title.slice(m[0].length) || title : title;
+  let tag: EventTagName | null = null;
+  if (calendarName) for (const [t, re] of TAG_BY_CALENDAR) if (re.test(calendarName)) { tag = t; break; }
+  if (!tag && m) tag = m[1].toLowerCase() === 'punct' ? 'Punct' : 'Duvdevan';
+  return { tag, title: shown };
+}

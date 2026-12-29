@@ -1831,65 +1831,54 @@ function Planner({ onNavigateAcademic, onNavigateGantt, panel = false }: { onNav
 
   return (
     <div className="h-screen app-bg text-foreground font-sans flex flex-col overflow-hidden">
-      <div className="px-4 pt-3 shrink-0">
+      <div className="shrink-0">
         <WelcomeBanner
           name="Maayan"
+          active={plannerView === 'list' ? 'tasks' : 'calendar'}
           onTasks={() => setPlannerView('list')}
           onCalendar={() => setPlannerView('calendar')}
           onProgress={onNavigateGantt}
         />
       </div>
 
-      <header className="mx-4 mt-2.5 bg-card rounded-2xl shadow-card px-4 py-1.5 shrink-0">
+      <header className="px-8 py-3.5 border-b border-border shrink-0">
         {/* Wraps onto two rows on a phone instead of running off the screen (R-1302). */}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <h1 className="text-[22px] font-medium text-foreground tracking-tight shrink-0">
-            My Planner
-          </h1>
-          {plannerView === 'day' ? (
-            <div className="flex items-center gap-1 mx-auto">
-              <button onClick={() => navigateDay(-1)} aria-label="Previous day" className="p-2.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-base">
-                <ChevronLeft size={18} />
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <div className="flex items-center gap-2">
+              <button onClick={() => (plannerView === 'day' ? navigateDay(-1) : navigateWeek(-1))} aria-label={plannerView === 'day' ? 'Previous day' : 'Previous week'} className="w-10 h-10 flex items-center justify-center border border-input text-foreground hover:bg-muted transition-base">
+                <ChevronLeft size={16} />
               </button>
-              <div className="text-center min-w-[120px] md:min-w-[170px]">
-                <p className="text-[15px] font-medium text-foreground">{DAYS[selectedDayIndex]?.label}</p>
-                <p className="text-[12px] text-muted-foreground">{formatDayDate(weekStart, selectedDayIndex)}</p>
-              </div>
-              <button onClick={() => navigateDay(1)} aria-label="Next day" className="p-2.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-base">
-                <ChevronRight size={18} />
+              <button onClick={() => (plannerView === 'day' ? navigateDay(1) : navigateWeek(1))} aria-label={plannerView === 'day' ? 'Next day' : 'Next week'} className="w-10 h-10 flex items-center justify-center border border-input text-foreground hover:bg-muted transition-base">
+                <ChevronRight size={16} />
               </button>
-              <button
-                onClick={goToToday}
-                disabled={isCurrentWeek && selectedDayId === todayDayId}
-                className="ml-2 h-9 px-4 text-[13px] font-medium bg-[#59392D] hover:bg-[#3A241C] text-white rounded-xl transition-base disabled:opacity-40 disabled:hover:bg-[#59392D]"
-              >
-                Today
-              </button>
+              {plannerView === 'day' ? (
+                <button
+                  onClick={goToToday}
+                  disabled={isCurrentWeek && selectedDayId === todayDayId}
+                  className="h-10 px-5 text-[13px] font-medium border border-input text-foreground hover:bg-muted transition-base disabled:opacity-40"
+                >Today</button>
+              ) : (
+                <button
+                  onClick={() => setWeekStart(currentWeekSunday)}
+                  disabled={isCurrentWeek}
+                  className="h-10 px-5 text-[13px] font-medium border border-input text-foreground hover:bg-muted transition-base disabled:opacity-40"
+                >Today</button>
+              )}
             </div>
-          ) : (
-            <div className="flex items-center gap-1 mx-auto">
-              <button onClick={() => navigateWeek(-1)} aria-label="Previous week" className="p-2.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-base">
-                <ChevronLeft size={18} />
-              </button>
-              <div className="text-center min-w-[120px] md:min-w-[170px]">
-                <p className="text-[15px] font-medium text-foreground">{getMonthYear(weekStart)}</p>
-                <p className="text-[12px] text-muted-foreground">{getWeekRange(weekStart)}</p>
-              </div>
-              <button onClick={() => navigateWeek(1)} aria-label="Next week" className="p-2.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-base">
-                <ChevronRight size={18} />
-              </button>
-              <button
-                onClick={() => setWeekStart(currentWeekSunday)}
-                disabled={isCurrentWeek}
-                className="ml-2 h-9 px-4 text-[13px] font-medium bg-[#59392D] hover:bg-[#3A241C] text-white rounded-xl transition-base disabled:opacity-40 disabled:hover:bg-[#59392D]"
-              >
-                Today
-              </button>
-            </div>
-          )}
+            <p className="flex items-baseline gap-3 min-w-0">
+              <span className="font-display text-[30px] leading-none font-medium text-foreground">
+                {plannerView === 'day' ? `${DAYS[selectedDayIndex]?.label ?? ''}` : getMonthYear(weekStart)}
+              </span>
+              <span className="text-[13px] text-muted-foreground">
+                {plannerView === 'day' ? formatDayDate(weekStart, selectedDayIndex) : getWeekRange(weekStart)}
+              </span>
+            </p>
+          </div>
+          <div className="flex-1" />
 
           <div className="flex items-center gap-2 shrink-0">
-            <div className="flex items-center gap-0.5 bg-muted rounded-xl p-0.5">
+            <div className="flex items-center border border-input">
               {([
                 ['calendar', 'Week', CalendarRange, () => setPlannerView('calendar')],
                 ['day', 'Day', Calendar, switchToDayView],
@@ -1899,12 +1888,11 @@ function Planner({ onNavigateAcademic, onNavigateGantt, panel = false }: { onNav
                   key={view}
                   onClick={onClick}
                   aria-pressed={plannerView === view}
-                  className={`flex items-center gap-1.5 h-9 px-3 text-[13px] font-medium rounded-lg transition-base ${
-                    plannerView === view ? 'bg-[#59392D] text-white' : 'text-muted-foreground hover:text-foreground'
+                  className={`flex items-center gap-1.5 h-10 px-6 text-[13px] font-medium transition-base ${
+                    plannerView === view ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  <Icon size={14} />
-                  <span className="hidden sm:inline">{label}</span>
+                  <span>{label}</span>
                 </button>
               ))}
             </div>
@@ -2009,11 +1997,11 @@ function Planner({ onNavigateAcademic, onNavigateGantt, panel = false }: { onNav
       )}
 
 
-      <main className="flex-1 px-4 pt-4 pb-4 flex flex-col md:flex-row gap-3 min-h-0 overflow-y-auto md:overflow-hidden">
+      <main className="flex-1 flex flex-col md:flex-row min-h-0 overflow-y-auto md:overflow-hidden">
         {plannerView === 'calendar' || plannerView === 'day' ? (
           <DndContext sensors={sensors} collisionDetection={pointerWithin}
             onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-            <div className="order-2 md:order-none w-full md:w-[260px] shrink-0 flex flex-col gap-3 md:overflow-y-auto pb-2 scroll-thin">
+            <div className="order-2 md:order-none w-full md:w-[250px] shrink-0 flex flex-col gap-6 md:overflow-y-auto py-6 pl-8 pr-[22px] md:border-r border-border scroll-thin">
               <StudyDeadlinesPanel onOpenStudies={onNavigateAcademic} />
               <TaskSidebarPanel
                 tasks={bankTasksForPanel}
@@ -2032,7 +2020,7 @@ function Planner({ onNavigateAcademic, onNavigateGantt, panel = false }: { onNav
               <MyCalendarsPanel hidden={hiddenCategories} onToggle={toggleCategory} />
             </div>
 
-            <div className="flex-1 flex flex-col gap-3 min-h-[75vh] md:min-h-0 min-w-0">
+            <div className="flex-1 flex flex-col min-h-[75vh] md:min-h-0 min-w-0 px-5">
               <WeekCalendarGrid
                 days={plannerView === 'day'
                   ? [{ id: selectedDayId, label: DAYS[selectedDayIndex]?.label ?? '', date: formatDayDate(weekStart, selectedDayIndex) }]

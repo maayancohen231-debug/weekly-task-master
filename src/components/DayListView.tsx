@@ -227,7 +227,7 @@ export function DayListView({
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter}
       onDragStart={handleDragStart} onDragOver={handleDragOver} onDragEnd={handleDragEnd}>
-      <div className="order-2 md:order-none w-full md:w-[240px] shrink-0 flex flex-col gap-3 md:overflow-y-auto pb-2 scroll-thin">
+      <div className="order-2 md:order-none w-full md:w-[250px] shrink-0 flex flex-col gap-6 md:overflow-y-auto py-6 pl-8 pr-[22px] md:border-r border-border scroll-thin">
         {sidebarBefore}
         <LibraryPanel
           libraryTasks={libraryTasks}
@@ -239,16 +239,16 @@ export function DayListView({
         {sidebarAfter}
       </div>
 
-      <div className="flex-1 flex flex-col gap-2 min-h-0 min-w-0">
-      <div className="flex items-center gap-0.5 bg-muted rounded-xl p-0.5 self-start">
+      <div className="flex-1 flex flex-col gap-2 min-h-0 min-w-0 px-8 pt-5">
+      <div className="flex items-center border border-input self-start">
         {([...(todayInList ? [['today', 'Today']] : []), ['week', 'Whole week'], ['weekly', 'Weekly tasks']] as [typeof mode, string][]).map(([key, label]) => {
           const active = key === mode || (key === 'week' && mode === 'today' && !todayInList);
           return (
             <button
               key={key}
               onClick={() => setMode(key)}
-              className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-base ${
-                active ? 'bg-card text-foreground shadow-sm-custom' : 'text-muted-foreground hover:text-foreground'
+              className={`px-4 py-2 text-xs font-medium transition-base ${
+                active ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               {label}
@@ -256,7 +256,7 @@ export function DayListView({
           );
         })}
       </div>
-      <div className={`flex-1 flex gap-2 overflow-x-auto pb-2 min-h-0 scroll-thin ${todayOnly || weeklyOnly ? 'max-w-2xl' : ''}`}>
+      <div className={`flex-1 flex overflow-x-auto pb-2 min-h-0 scroll-thin ${todayOnly || weeklyOnly ? 'w-full' : ''}`}>
         {weeklyOnly && (
           <DayColumn key={BANK_ID} dayId={BANK_ID} label="Weekly tasks"
             date="For the whole week, no set day" tasks={tasksByDay[BANK_ID]}

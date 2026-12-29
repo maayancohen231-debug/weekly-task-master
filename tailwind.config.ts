@@ -6,7 +6,7 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Outfit', 'Assistant', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['Instrument Sans', 'Assistant', 'system-ui', '-apple-system', 'sans-serif'],
       },
       colors: {
         border: "hsl(var(--border))",

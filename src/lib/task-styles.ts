@@ -10,17 +10,17 @@ export function hexToRgba(hex: string | undefined, alpha: number): string {
 }
 
 export const statusClasses: Record<TaskStatus, string> = {
-  none: 'bg-card',
-  green: 'bg-[hsl(var(--status-green-bg))]',
-  yellow: 'bg-[hsl(var(--status-yellow-bg))]',
-  red: 'bg-[hsl(var(--status-red-bg))]',
+  none: 'bg-transparent',
+  green: 'bg-transparent',
+  yellow: 'bg-transparent',
+  red: 'bg-transparent',
 };
 
 export const statusBorderClasses: Record<TaskStatus, string> = {
-  none: 'border-border/60',
-  green: 'border-[hsl(var(--status-green)/0.2)]',
-  yellow: 'border-[hsl(var(--status-yellow)/0.2)]',
-  red: 'border-[hsl(var(--status-red)/0.2)]',
+  none: 'border-border',
+  green: 'border-border',
+  yellow: 'border-border',
+  red: 'border-border',
 };
 
 export const statusIconClasses: Record<TaskStatus, string> = {

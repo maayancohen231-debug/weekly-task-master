@@ -1,11 +1,11 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { useExclusivePopup } from '@/lib/useExclusivePopup';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVertical, Trash2, CheckCircle2, Repeat, Repeat1, Palette, Scissors, CalendarPlus, ChevronUp, ChevronDown, Clock } from 'lucide-react';
+import { GripVertical, Trash2, Check, Repeat, Repeat1, Palette, Scissors, CalendarPlus, ChevronUp, ChevronDown, Clock } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { Task, TaskColor } from '@/lib/task-types';
 import { TASK_COLORS, DAYS } from '@/lib/task-types';
-import { statusClasses, statusBorderClasses, statusIconClasses, colorDotClasses, colorBorderOverrides } from '@/lib/task-styles';
+import { statusClasses, statusBorderClasses, colorDotClasses } from '@/lib/task-styles';
 
 interface TaskItemProps {
   task: Task;
@@ -45,15 +45,15 @@ export function TaskItem({
       style={style}
       {...attributes}
       {...listeners}
-      className={`group relative flex flex-col gap-1 px-3 py-2.5 rounded-xl border transition-base cursor-grab active:cursor-grabbing ${statusClasses[task.status]} ${statusBorderClasses[task.status]} ${colorBorderOverrides[taskColor]} ${
-        isOverlay ? 'shadow-overlay scale-[1.02]' : 'shadow-sm-custom hover:shadow-hover hover:-translate-y-0.5'
+      className={`group relative flex flex-col gap-1 px-1 py-3 border-0 border-b transition-base cursor-grab active:cursor-grabbing ${statusClasses[task.status]} ${statusBorderClasses[task.status]} ${
+        isOverlay ? 'bg-card border border-input' : 'hover:bg-muted/40'
       }`}
       onClick={() => onCycleStatus?.(task.id)}
     >
       <div className="flex items-center gap-2">
         <GripVertical size={14} className="shrink-0 text-muted-foreground/20 group-hover:text-muted-foreground/40 transition-base" />
 
-        <CheckCircle2 size={16} className={`shrink-0 transition-base ${statusIconClasses[task.status]}`} />
+        <span className={`shrink-0 w-4 h-4 border flex items-center justify-center transition-base ${task.status === 'none' ? 'border-input bg-card' : task.status === 'green' ? 'border-primary bg-primary text-primary-foreground' : task.status === 'yellow' ? 'border-[hsl(var(--status-yellow))] bg-[hsl(var(--status-yellow))] text-white' : 'border-destructive bg-destructive text-white'}`}>{task.status !== 'none' && <Check size={11} strokeWidth={3} />}</span>
 
         <div className="flex-1 min-w-0 flex items-center gap-1">
           {task.isDaily && (
@@ -68,7 +68,7 @@ export function TaskItem({
           {isSynced && (
             <span className="shrink-0 w-1.5 h-1.5 rounded-full bg-[hsl(var(--task-blue))]" title="Added to Google Calendar" />
           )}
-          <p className={`flex-1 text-[11px] leading-relaxed break-words ${task.status === 'green' ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
+          <p className={`flex-1 text-[14px] leading-snug break-words ${task.status === 'green' ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
             {task.content}
           </p>
           {task.startTime && (

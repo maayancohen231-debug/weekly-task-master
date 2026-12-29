@@ -309,7 +309,7 @@ function Bar({ value, total }: { value: number; total: number }) {
     <div className="h-2 rounded-full bg-muted overflow-hidden">
       <div
         className="h-full rounded-full transition-all duration-700"
-        style={{ width: `${pct}%`, background: 'linear-gradient(90deg, hsl(var(--primary) / 0.75), hsl(var(--primary)))' }}
+        style={{ width: `${pct}%`, background: 'hsl(var(--primary))' }}
       />
     </div>
   );
@@ -568,11 +568,11 @@ export function UniversityStudies() {
       <Card className="relative overflow-hidden p-5 sm:p-7">
         <div
           className="pointer-events-none absolute inset-0"
-          style={{ background: 'radial-gradient(circle at 0% 0%, hsl(var(--primary) / 0.10), transparent 55%), radial-gradient(circle at 100% 100%, hsl(var(--primary) / 0.06), transparent 50%)' }}
+          style={{ background: 'transparent' }}
         />
         <div className="relative flex flex-wrap items-start justify-between gap-5 mb-6">
           <div className="flex items-center gap-4">
-            <span className="w-14 h-14 rounded-2xl text-primary-foreground flex items-center justify-center shadow-card" style={{ background: 'linear-gradient(135deg, hsl(var(--primary) / 0.85), hsl(var(--primary)))' }}>
+            <span className="w-14 h-14 rounded-2xl text-primary-foreground flex items-center justify-center shadow-card" style={{ background: 'hsl(var(--primary))' }}>
               <GraduationCap size={26} />
             </span>
             <div>
@@ -869,13 +869,12 @@ export function StudyDeadlinesPanel({ onOpenStudies, dragPayload }: {
   };
 
   return (
-    <div dir="ltr" className="bg-card rounded-2xl shadow-card border border-border/40 p-3 shrink-0">
-      <button onClick={onOpenStudies} className="w-full flex items-center gap-2 mb-2 text-left">
-        <GraduationCap size={15} className="text-primary shrink-0" />
-        <span className="flex-1 text-sm font-semibold text-foreground">Assignments due</span>
-        <span className="text-[11px] text-muted-foreground">Studies →</span>
+    <div dir="ltr" className="shrink-0">
+      <button onClick={onOpenStudies} className="w-full flex items-baseline justify-between gap-2 pb-2 border-b border-border text-left">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-foreground">Assignments due</span>
+        <span className="text-[12px] text-primary">Studies →</span>
       </button>
-      <div className="space-y-1.5">
+      <div>
         {shown.map(i => {
           const done = !!state.itemDone[i.id];
           const n = daysUntil(i.date);
@@ -885,17 +884,22 @@ export function StudyDeadlinesPanel({ onOpenStudies, dragPayload }: {
             <div key={i.id}
               draggable={!!dragPayload && !done}
               onDragStart={dragPayload ? e => setPanelDragData(e, dragPayload(`Work on ${what} · ${COURSE_EN[i.course] ?? COURSES[i.course].name}`)) : undefined}
-              className={`flex items-center gap-2 px-2.5 py-2 rounded-xl border transition-base ${dragPayload && !done ? 'cursor-grab ' : ''}${done ? 'bg-[hsl(152_22%_96%)] border-[hsl(152_18%_87%)] dark:bg-[hsl(152_20%_14%)] dark:border-[hsl(152_15%_24%)]' : n <= 0 ? 'bg-[hsl(var(--status-red-bg))] border-transparent' : 'bg-muted/40 border-transparent'}`}>
-              <button
-                onClick={() => toggle(i.id)}
-                title={done ? 'Undo "submitted"' : 'Mark as submitted'}
-                className={`w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 transition-base ${done ? 'bg-primary border-transparent text-primary-foreground' : 'border-border bg-card hover:border-primary'}`}
-              >
-                {done && <Check size={13} strokeWidth={3} />}
-              </button>
+              className={`flex items-start gap-2.5 py-3 border-b border-border transition-base ${dragPayload && !done ? 'cursor-grab ' : ''}${done ? 'opacity-60' : ''}`}>
               <div className="flex-1 min-w-0">
-                <div className="text-[13px] text-foreground" dir="auto">{what} · {COURSE_EN[i.course] ?? COURSES[i.course].name}</div>
-                <div className={`text-[11px] ${done ? 'text-primary' : n <= 0 ? 'text-destructive' : 'text-muted-foreground'}`}>{done ? 'Submitted ✓' : when}</div>
+                <div className="flex items-start gap-2">
+                  <div className="flex-1 font-card text-[15px] leading-snug text-foreground" dir="auto">{COURSE_EN[i.course] ?? COURSES[i.course].name}</div>
+              <button
+                    onClick={() => toggle(i.id)}
+                    title={done ? 'Undo "submitted"' : 'Mark as submitted'}
+                    className={`ml-auto w-4 h-4 border flex items-center justify-center shrink-0 transition-base ${done ? 'bg-primary border-primary text-primary-foreground' : 'border-input bg-card hover:border-primary'}`}
+                  >
+                    {done && <Check size={11} strokeWidth={3} />}
+                  </button>
+                </div>
+                <div className="mt-0.5 flex items-baseline justify-between gap-2 text-[12px]">
+                  <span className="text-muted-foreground">{what}</span>
+                  <span className={done ? 'text-primary' : n <= 0 ? 'text-destructive' : 'text-muted-foreground'}>{done ? 'Submitted ✓' : when}</span>
+                </div>
               </div>
             </div>
           );
