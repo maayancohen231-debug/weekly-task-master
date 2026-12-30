@@ -84,10 +84,10 @@ export function DayListView({
   sidebarBefore, sidebarAfter,
 }: DayListViewProps) {
   const [activeId, setActiveId] = useState<string | null>(null);
-  // Opens on just today's column; "Whole week" shows Sun-Thu. Outside the
-  // current week (or on Fri/Sat, which the list doesn't cover) there's no
-  // "today" column, so the full week always shows.
-  const [mode, setMode] = useState<'today' | 'week' | 'weekly'>('today');
+  // Opens on the whole week (Sun-Thu); "Today" narrows to today's column.
+  // Outside the current week (or on Fri/Sat, which the list doesn't cover)
+  // there's no "today" column.
+  const [mode, setMode] = useState<'today' | 'week' | 'weekly'>('week');
   const todayInList = LIST_VIEW_DAYS.some(d => d.id === todayDayId);
   const todayOnly = todayInList && mode === 'today';
   const weeklyOnly = mode === 'weekly';
