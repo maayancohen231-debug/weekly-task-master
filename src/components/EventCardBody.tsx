@@ -15,6 +15,9 @@ export function EventCardBody({ title, hasTitle, tag, startLabel, height, icons 
   const showFooter = height >= 56 && (!!tag || !!startLabel);
   const lines = Math.max(1, Math.floor((height - 16 - (showFooter ? 24 : 0)) / 17));
   const t = tag ? EVENT_TAG_STYLES[tag] : null;
+  // Short cards have no room for the tag, so the project goes back in front of the title.
+  const prefix = !showFooter && title && (tag === 'Punct' || tag === 'Duvdevan') && !title.toLowerCase().startsWith(tag.toLowerCase())
+    ? `${tag} // ` : '';
   return (
     <div className="relative h-full min-w-0 flex flex-col overflow-hidden">
       <span
@@ -27,7 +30,7 @@ export function EventCardBody({ title, hasTitle, tag, startLabel, height, icons 
         className={`font-card text-[14px] leading-[17px] pr-3 ${hasTitle ? '' : 'italic opacity-60'}`}
         style={{ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: lines, overflow: 'hidden', overflowWrap: 'normal', wordBreak: 'normal' }}
       >
-        {icons}{title || '(No title)'}
+        {icons}{prefix}{title || '(No title)'}
       </p>
       {showFooter && (
         <div className="mt-auto pt-1 flex items-center justify-between gap-1 min-w-0">
