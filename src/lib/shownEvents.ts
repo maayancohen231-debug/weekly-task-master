@@ -1,5 +1,6 @@
 import type { GCalBusyEvent, GCalCalendar } from '@/services/googleCalendar';
 import { categoryOf } from '@/lib/espresso';
+import { getDisplayTitle } from '@/lib/eventTitleOverrides';
 
 // Google lets only the organizer move an event to another calendar. For an
 // event she was invited to, the planner remembers the calendar she picked and
@@ -38,27 +39,50 @@ export function applyCalendarOverrides(events: GCalBusyEvent[], overrides: Calen
   });
 }
 
+const PROJECT_PREFIX_RE = /^\s*(punct|duvdevan)\s*(?:\/\/|:)\s*/i;
+
+/** Title for comparing: English when known, no project prefix, no punctuation. */
+function plainTitle(title: string): string {
+  return title.replace(PROJECT_PREFIX_RE, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
 /**
- * The same meeting can sit on two calendars as two separate events (different
- * ids). Show it once: same start, same end, same title, different calendar.
- * Keeps the copy linked to a planner task, else the one with a project
+ * Same name, allowing for a longer version or a slightly different translation
+ * of it. Numbers must match, so "Assignment 04" and "Assignment 07" stay apart.
+ */
+export function sameTitle(a: string, b: string): boolean {
+  const x = plainTitle(a), y = plainTitle(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const wx = new Set(x.split(' ')), wy = new Set(y.split(' '));
+  const numbers = (w: Set<string>) => [...w].filter(t => /\d/.test(t)).sort().join(' ');
+  if (numbers(wx) !== numbers(wy)) return false;
+  const [short, long] = x.length < y.length ? [x, y] : [y, x];
+  if (short.includes(' ') && long.startsWith(`${short} `)) return true;
+  const common = [...wx].filter(t => wy.has(t)).length;
+  return common / (wx.size + wy.size - common) >= 0.7;
+}
+
+/** A planner block, as far as comparing it with a Google event needs. */
+export interface ShownBlock { title: string; start: number; end: number }
+
+/**
+ * The same meeting can sit in Google as several separate events (different
+ * ids), and also as a planner block. Show it once: same start, same end, same
+ * title. Keeps the copy linked to a planner task, else the one with a project
  * category, else the one she organizes. Nothing is deleted from Google.
  */
-export function hideCopies(events: GCalBusyEvent[], linkedIds: Set<string>): GCalBusyEvent[] {
-  const key = (ev: GCalBusyEvent) => [
-    new Date(ev.start).getTime(),
-    new Date(ev.end).getTime(),
-    (ev.translatedTitle ?? ev.title).toLowerCase().replace(/[\u2010-\u2015-]/g, '-').replace(/\s+/g, ' ').trim(),
-  ].join('|');
+export function hideCopies(events: GCalBusyEvent[], linkedIds: Set<string>, blocks: ShownBlock[] = []): GCalBusyEvent[] {
+  const titleOf = (ev: GCalBusyEvent) => getDisplayTitle(ev.title, ev.translatedTitle ?? ev.title);
   const score = (ev: GCalBusyEvent) =>
     (linkedIds.has(ev.id) ? 4 : 0) + (categoryOf(ev.calendarName) !== 'personal' ? 2 : 0) + (ev.organizerSelf ? 1 : 0);
-  const best = new Map<string, GCalBusyEvent>();
-  for (const ev of events) {
-    const cur = best.get(key(ev));
-    if (!cur || score(ev) > score(cur)) best.set(key(ev), ev);
+  const kept: Array<ShownBlock & { ev: GCalBusyEvent | null }> = blocks.map(b => ({ ...b, ev: null }));
+  for (const ev of [...events].sort((a, b) => score(b) - score(a))) {
+    const b = { title: titleOf(ev), start: new Date(ev.start).getTime(), end: new Date(ev.end).getTime() };
+    const copy = !linkedIds.has(ev.id)
+      && kept.some(k => k.start === b.start && k.end === b.end && sameTitle(k.title, b.title));
+    if (!copy) kept.push({ ...b, ev });
   }
-  return events.filter(ev => {
-    const kept = best.get(key(ev))!;
-    return kept === ev || kept.calendarId === ev.calendarId;
-  });
+  const shown = new Set(kept.map(k => k.ev));
+  return events.filter(ev => shown.has(ev));
 }

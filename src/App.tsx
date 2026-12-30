@@ -36,7 +36,7 @@ import type { PanelDragPayload } from '@/lib/panelDrag';
 import { CloudSyncButton } from '@/components/CloudSyncButton';
 import { onCloudApplied, startCloudSync } from '@/services/cloudSync';
 import { WEEK_IMPORT_ID_PREFIX, WEEK_IMPORT_WEEK, resyncWeekImport, weekImportResyncPending } from '@/lib/weekImport';
-import { translateText } from '@/lib/translate';
+import { getCachedTranslation, translateText } from '@/lib/translate';
 import { parseQuickEventText } from '@/lib/parseQuickEvent';
 import { parseSlotId, slotId, BANK_ID, startAfterEndsIn, timeToMinutes } from '@/lib/calendar-grid';
 import {
@@ -528,14 +528,6 @@ function Planner({ onNavigateAcademic, onNavigateGantt, panel = false }: { onNav
   // "My calendars" (R-439): categories she unticked are hidden from the grid.
   const { hidden: hiddenCategories, toggle: toggleCategory } = useHiddenCategories();
   const [calendarOverrides, setCalendarOverrides] = useState(loadCalendarOverrides);
-  const visibleBusyEventsByDay = useMemo(() => {
-    const out: Record<string, GCalBusyEvent[]> = {};
-    for (const [dayId, events] of Object.entries(busyEventsByDay)) {
-      out[dayId] = hideCopies(applyCalendarOverrides(events, calendarOverrides), activeSyncedGcalEventIds)
-        .filter(ev => !activeSyncedGcalEventIds.has(ev.id) && !hiddenCategories.has(categoryOf(ev.calendarName)));
-    }
-    return out;
-  }, [busyEventsByDay, activeSyncedGcalEventIds, hiddenCategories, calendarOverrides]);
   // Ground-truth numbers for the status line — turns "sync succeeded but
   // came back empty" (a real, silent failure mode) into something visible
   // instead of indistinguishable from "sync never ran."
@@ -797,6 +789,20 @@ function Planner({ onNavigateAcademic, onNavigateGantt, panel = false }: { onNav
     }
     return out;
   }, [scheduledTasksByDay, hiddenCategories, calendars, learnedCalendarKeywords]);
+
+  const visibleBusyEventsByDay = useMemo(() => {
+    const out: Record<string, GCalBusyEvent[]> = {};
+    for (const [dayId, events] of Object.entries(busyEventsByDay)) {
+      const dayIndex = DAYS.findIndex(d => d.id === dayId);
+      const blocks = (scheduledTasksByDay[dayId] ?? []).map(t => {
+        const start = new Date(formatLocalDateTime(weekStart, dayIndex, t.startTime!)).getTime();
+        return { title: getCachedTranslation(t.content) ?? t.content, start, end: start + (t.durationMinutes ?? 30) * 60_000 };
+      });
+      out[dayId] = hideCopies(applyCalendarOverrides(events, calendarOverrides), activeSyncedGcalEventIds, blocks)
+        .filter(ev => !activeSyncedGcalEventIds.has(ev.id) && !hiddenCategories.has(categoryOf(ev.calendarName)));
+    }
+    return out;
+  }, [busyEventsByDay, scheduledTasksByDay, weekStart, activeSyncedGcalEventIds, hiddenCategories, calendarOverrides]);
 
   // The "⋯" menu in the nav bar (cloud save, keywords, calendar connection, ...).
   const [moreOpen, setMoreOpen] = useState(false);
