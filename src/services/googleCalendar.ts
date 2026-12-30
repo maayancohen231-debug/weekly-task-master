@@ -47,6 +47,8 @@ export interface GCalBusyEvent {
   calendarId: string;
   calendarName: string;
   calendarColor?: string;
+  /** Calendar she filed it under in the planner only (see lib/shownEvents.ts). */
+  shownCalendarId?: string;
   // Set on one occurrence of a repeating event: the series' own id. Google
   // refuses to move a single occurrence to another calendar, so a move uses it.
   recurringEventId?: string;

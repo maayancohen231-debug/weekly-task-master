@@ -25,6 +25,7 @@ interface GCalBusyBlockProps {
   zIndex?: number;
   onDelete?: (event: GCalBusyEvent) => void;
   onResize?: (event: GCalBusyEvent, durationMinutes: number) => void;
+  onEditTime?: (event: GCalBusyEvent, start: string, end: string) => void;
   calendars?: GCalCalendar[];
   onSetCalendar?: (event: GCalBusyEvent, calendarId: string) => void;
   isOverlay?: boolean;
@@ -38,7 +39,7 @@ function formatEventTime(iso: string): string {
 }
 
 export function GCalBusyBlock({
-  event, top, height, left, width, zIndex = 5, onDelete, onResize, calendars, onSetCalendar, isOverlay = false, pxPerMinute = BASE_PX_PER_MINUTE,
+  event, top, height, left, width, zIndex = 5, onDelete, onResize, onEditTime, calendars, onSetCalendar, isOverlay = false, pxPerMinute = BASE_PX_PER_MINUTE,
   hasOverlappingSecondary = false,
 }: GCalBusyBlockProps) {
   const [resizeDeltaPx, setResizeDeltaPx] = useState<number | null>(null);
@@ -64,8 +65,36 @@ export function GCalBusyBlock({
     return `${event.titlePrefix} // ${t}`;
   }, [event.title, event.translatedTitle, event.titlePrefix, renameVersion]);
   const ro = !!event.readOnly;
-  const openRename = () => { setRenameDraft(getOwnOverride(event.title)); renamePicker.open(); };
+  const [startDraft, setStartDraft] = useState('');
+  // null until she touches it: the end then follows the start and the length is kept.
+  const [endDraft, setEndDraft] = useState<string | null>(null);
+  const [timeError, setTimeError] = useState(false);
+  const canEditTime = !!onEditTime && !ro;
+  const atTime = (iso: string, hhmm: string) => {
+    const d = new Date(iso);
+    const [h, m] = hhmm.split(':').map(Number);
+    d.setHours(h, m, 0, 0);
+    return d;
+  };
+  const lengthMs = new Date(event.end).getTime() - new Date(event.start).getTime();
+  const draftTimes = () => {
+    const start = startDraft ? atTime(event.start, startDraft) : new Date(event.start);
+    const end = endDraft ? atTime(event.end, endDraft) : new Date(start.getTime() + lengthMs);
+    return { start, end };
+  };
+  const openRename = () => {
+    setRenameDraft(getOwnOverride(event.title));
+    setStartDraft(formatEventTime(event.start)); setEndDraft(null); setTimeError(false);
+    renamePicker.open();
+  };
   const saveRename = async () => {
+    if (canEditTime && (startDraft !== formatEventTime(event.start) || endDraft !== null)) {
+      const { start, end } = draftTimes();
+      if (end <= start) { setTimeError(true); return; }
+      if (start.getTime() !== new Date(event.start).getTime() || end.getTime() !== new Date(event.end).getTime()) {
+        onEditTime!(event, start.toISOString(), end.toISOString());
+      }
+    }
     renamePicker.close();
     // Hebrew is translated to English before it is shown (her rule; 9.12).
     const text = /[\u0590-\u05FF]/.test(renameDraft) ? await translateText(renameDraft.trim()) : renameDraft;
@@ -171,7 +200,7 @@ export function GCalBusyBlock({
           <button
             ref={renamePicker.btnRef}
             onClick={(e) => { e.stopPropagation(); openRename(); }}
-            title="Rename how this shows here (doesn't touch the real Google Calendar event)"
+            title={canEditTime ? 'Edit name and time' : "Rename how this shows here (doesn't touch the real Google Calendar event)"}
             className="p-0.5 rounded-md shadow-sm-custom text-foreground/40 hover:text-foreground bg-card/95 transition-base"
           >
             <Pencil size={11} />
@@ -204,7 +233,33 @@ export function GCalBusyBlock({
             placeholder={displayTitle || 'Display name...'}
             className="w-full px-2 py-1.5 bg-muted border-none rounded-lg text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
           />
-          <p className="text-[10px] text-muted-foreground/70">Only changes how it shows here — the real Google Calendar event is untouched.</p>
+          {canEditTime && (
+            <div className="flex items-center gap-1">
+              <input
+                type="time"
+                value={startDraft}
+                onChange={(e) => { setStartDraft(e.target.value); setTimeError(false); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') saveRename(); if (e.key === 'Escape') renamePicker.close(); }}
+                title="Start time"
+                className="w-full min-w-0 px-2 py-1.5 bg-muted border-none rounded-lg text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
+              />
+              <span className="text-[10px] text-muted-foreground/50 shrink-0">–</span>
+              <input
+                type="time"
+                value={endDraft ?? formatEventTime(draftTimes().end.toISOString())}
+                onChange={(e) => { setEndDraft(e.target.value); setTimeError(false); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') saveRename(); if (e.key === 'Escape') renamePicker.close(); }}
+                title="End time"
+                className="w-full min-w-0 px-2 py-1.5 bg-muted border-none rounded-lg text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
+              />
+            </div>
+          )}
+          {timeError && <p className="text-[10px] text-destructive">End time must be after the start time.</p>}
+          <p className="text-[10px] text-muted-foreground/70">
+            {canEditTime
+              ? 'The time also changes in Google Calendar. The name changes only here.'
+              : 'Only changes how it shows here — the real Google Calendar event is untouched.'}
+          </p>
           <div className="flex gap-1.5">
             <button onClick={saveRename} className="flex-1 py-1 text-xs font-medium bg-primary text-primary-foreground rounded-md transition-base">
               Save
@@ -229,7 +284,7 @@ export function GCalBusyBlock({
               key={cal.id}
               onClick={() => { onSetCalendar?.(event, cal.id); calendarPicker.close(); }}
               className={`flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] text-left hover:bg-muted transition-base ${
-                event.calendarId === cal.id ? 'bg-muted font-semibold text-foreground' : 'text-foreground/80'
+                (event.shownCalendarId ?? event.calendarId) === cal.id ? 'bg-muted font-semibold text-foreground' : 'text-foreground/80'
               }`}
             >
               <span className="shrink-0 w-2 h-2 rounded-full" style={{ backgroundColor: cal.backgroundColor ?? '#999' }} />

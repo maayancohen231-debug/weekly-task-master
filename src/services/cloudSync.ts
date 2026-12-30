@@ -20,6 +20,7 @@ const FLAG_KEY = 'cloud_sync_on';
 const META_KEY = 'cloud_sync_meta';
 const PLANNER_KEY = 'weekly-planner-data';
 const TITLE_OVERRIDES_KEY = 'weeklyTaskMaster.eventTitleOverrides';
+const CALENDAR_OVERRIDES_KEY = 'weeklyTaskMaster.eventCalendarOverrides'; // lib/shownEvents.ts
 
 /** The localStorage keys that hold her own data (not view prefs, not tokens). */
 export const SYNCED_KEYS = [
@@ -28,6 +29,7 @@ export const SYNCED_KEYS = [
   'university-studies-2027a',
   'academic-board-data',
   TITLE_OVERRIDES_KEY,
+  CALENDAR_OVERRIDES_KEY,
 ] as const;
 
 type Keys = Record<string, string | null>;
@@ -129,7 +131,7 @@ export function mergeKeys(local: Keys, cloud: Keys): Keys {
     if (l == null || c == null || l === c) { out[k] = l ?? c ?? null; continue; }
     try {
       if (k === PLANNER_KEY) out[k] = mergePlanner(l, c);
-      else if (k === TITLE_OVERRIDES_KEY) out[k] = JSON.stringify({ ...JSON.parse(c), ...JSON.parse(l) });
+      else if (k === TITLE_OVERRIDES_KEY || k === CALENDAR_OVERRIDES_KEY) out[k] = JSON.stringify({ ...JSON.parse(c), ...JSON.parse(l) });
       else out[k] = l; // gantt / studies: this device's version
     } catch {
       out[k] = l;

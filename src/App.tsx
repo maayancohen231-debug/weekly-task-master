@@ -1,3 +1,4 @@
+import { applyCalendarOverrides, hideCopies, loadCalendarOverrides, setCalendarOverride } from '@/lib/shownEvents';
 import { English } from '@/lib/useEnglish';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { isHiddenPunctTask, withPunctEnglish } from './lib/punctImport';
@@ -526,13 +527,15 @@ function Planner({ onNavigateAcademic, onNavigateGantt, panel = false }: { onNav
 
   // "My calendars" (R-439): categories she unticked are hidden from the grid.
   const { hidden: hiddenCategories, toggle: toggleCategory } = useHiddenCategories();
+  const [calendarOverrides, setCalendarOverrides] = useState(loadCalendarOverrides);
   const visibleBusyEventsByDay = useMemo(() => {
     const out: Record<string, GCalBusyEvent[]> = {};
     for (const [dayId, events] of Object.entries(busyEventsByDay)) {
-      out[dayId] = events.filter(ev => !activeSyncedGcalEventIds.has(ev.id) && !hiddenCategories.has(categoryOf(ev.calendarName)));
+      out[dayId] = hideCopies(applyCalendarOverrides(events, calendarOverrides), activeSyncedGcalEventIds)
+        .filter(ev => !activeSyncedGcalEventIds.has(ev.id) && !hiddenCategories.has(categoryOf(ev.calendarName)));
     }
     return out;
-  }, [busyEventsByDay, activeSyncedGcalEventIds, hiddenCategories]);
+  }, [busyEventsByDay, activeSyncedGcalEventIds, hiddenCategories, calendarOverrides]);
   // Ground-truth numbers for the status line — turns "sync succeeded but
   // came back empty" (a real, silent failure mode) into something visible
   // instead of indistinguishable from "sync never ran."
@@ -1133,11 +1136,33 @@ function Planner({ onNavigateAcademic, onNavigateGantt, panel = false }: { onNav
       });
   }, []);
 
+  // New start/end typed in the pencil popup. Same day, so the block stays in its column.
+  const editBusyEventTime = useCallback((ev: GCalBusyEvent, start: string, end: string) => {
+    const setTimes = (s: string, e: string) => setBusyEventsByDay(prev => {
+      const next: Record<string, GCalBusyEvent[]> = {};
+      for (const [dayId, events] of Object.entries(prev)) {
+        next[dayId] = events.map(x => x.id === ev.id ? { ...x, start: s, end: e } : x);
+      }
+      return next;
+    });
+    setTimes(start, end);
+    updateCalendarEvent(ev.calendarId, ev.id, start, Math.round((new Date(end).getTime() - new Date(start).getTime()) / 60_000))
+      .catch(err => {
+        console.error('[App] failed to edit busy event time:', err);
+        setTimes(ev.start, ev.end);
+        alert(`שינוי שעת האירוע ביומן נכשל: ${err?.message ?? err}`);
+      });
+  }, []);
+
   // Reassign a real Google Calendar event (synced in, not created here) to a
   // different one of her calendars — previously only app-created tasks had
   // a calendar picker; a busy block had no way to change this at all.
   const moveBusyEventCalendar = useCallback((ev: GCalBusyEvent, calendarId: string) => {
+    if (calendarId === (ev.shownCalendarId ?? ev.calendarId)) return;
+    // Any earlier planner-only choice is replaced by this one.
+    setCalendarOverrides(setCalendarOverride(ev, null));
     if (calendarId === ev.calendarId) return;
+    const real = calendars.find(c => c.id === ev.calendarId);
     const cal = calendars.find(c => c.id === calendarId);
     const calendarName = cal?.summary ?? '';
     const calendarColor = cal?.backgroundColor;
@@ -1159,13 +1184,16 @@ function Planner({ onNavigateAcademic, onNavigateGantt, panel = false }: { onNav
         // Previously the error was only logged: the block showed the new
         // calendar but Google kept the old one, so it "came back" on refresh.
         console.error('[App] failed to move busy event to new calendar:', err);
-        apply({ calendarId: ev.calendarId, calendarName: ev.calendarName, calendarColor: ev.calendarColor });
+        apply({ calendarId: ev.calendarId, calendarName: real?.summary ?? ev.calendarName, calendarColor: real?.backgroundColor ?? ev.calendarColor });
         const msg = String(err?.message ?? err);
-        alert(/organizer|forbidden|permission|writer/i.test(msg)
-          ? 'אי אפשר להעביר את האירוע הזה ליומן אחר: מישהו אחר הזמין אותך אליו, ורק מי שיצר אותו יכול להעביר אותו.'
-          : /failed to fetch|networkerror|load failed/i.test(msg)
-            ? 'אין חיבור לאינטרנט, האירוע נשאר ביומן הקודם. אפשר לנסות שוב כשהחיבור יחזור.'
-            : `העברת האירוע ליומן אחר נכשלה: ${msg}`);
+        // Someone else's invitation: Google refuses, so file it here only.
+        if (cal && /organizer|forbidden|permission|writer/i.test(msg)) {
+          setCalendarOverrides(setCalendarOverride(ev, cal));
+          return;
+        }
+        alert(/failed to fetch|networkerror|load failed/i.test(msg)
+          ? 'אין חיבור לאינטרנט, האירוע נשאר ביומן הקודם. אפשר לנסות שוב כשהחיבור יחזור.'
+          : `העברת האירוע ליומן אחר נכשלה: ${msg}`);
       });
   }, [calendars]);
 
@@ -2041,6 +2069,7 @@ function Planner({ onNavigateAcademic, onNavigateGantt, panel = false }: { onNav
                 learnedCalendarKeywords={learnedCalendarKeywords}
                 onDeleteBusyEvent={deleteBusyEvent}
                 onResizeBusyEvent={resizeBusyEvent}
+                onEditBusyEventTime={editBusyEventTime}
                 onSetBusyEventCalendar={moveBusyEventCalendar}
                 onQuickAdd={addScheduledTask}
               />
