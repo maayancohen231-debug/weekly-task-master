@@ -2,7 +2,7 @@ import { useSortable } from '@dnd-kit/sortable';
 import { useExclusivePopup } from '@/lib/useExclusivePopup';
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical, Trash2, Check, Repeat, Repeat1, Palette, Scissors, CalendarPlus, ChevronUp, ChevronDown, Clock } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import type { Task, TaskColor } from '@/lib/task-types';
 import { TASK_COLORS, DAYS } from '@/lib/task-types';
 import { statusClasses, statusBorderClasses, colorDotClasses } from '@/lib/task-styles';
@@ -20,11 +20,13 @@ interface TaskItemProps {
   onAddToCalendar?: (id: string) => void;
   isSynced?: boolean;
   isOverlay?: boolean;
+  /** Small card at the side of the title (the deadline, in "All tasks"). */
+  side?: ReactNode;
 }
 
 export function TaskItem({
   task, onDelete, onCycleStatus, onToggleDaily, onToggleWeekly, onSetColor, onSplitTask,
-  onMoveUp, onMoveDown, onAddToCalendar, isSynced = false, isOverlay = false,
+  onMoveUp, onMoveDown, onAddToCalendar, isSynced = false, isOverlay = false, side,
 }: TaskItemProps) {
   const [showColorPicker, setShowColorPicker] = useState(false);
   const colorRef = useRef<HTMLDivElement>(null);
@@ -77,6 +79,7 @@ export function TaskItem({
               {task.startTime}
             </span>
           )}
+          {side}
         </div>
       </div>
 

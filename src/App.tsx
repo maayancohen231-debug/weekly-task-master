@@ -710,6 +710,7 @@ function Planner({ onNavigateAcademic, onNavigateGantt, panel = false }: { onNav
         id: genId(),
         status: 'none' as const,
         dailyStatuses: {},
+        dueDate: undefined,
         sortOrder: weekTasks.length + i,
       }));
 

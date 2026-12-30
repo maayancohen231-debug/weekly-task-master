@@ -26,6 +26,8 @@ export interface Task {
   recurId?: string;
   sortOrder: number;
   startTime?: string; // "HH:mm", 24h
+  /** Deadline "YYYY-MM-DD" she picked. Unset: the task's own day is shown. */
+  dueDate?: string;
   /** Daily tasks only: a different start time on some days (dayId -> "HH:mm").
    * Days not listed use `startTime`. Moving one day's block sets only that day. */
   dailyTimes?: Record<string, string>;

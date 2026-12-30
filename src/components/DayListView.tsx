@@ -8,6 +8,7 @@ import { arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { DayColumn } from './DayColumn';
 import { TaskItem } from './TaskItem';
 import { LibraryPanel } from './LibraryPanel';
+import { DeadlineCard, deadlineOf } from './DeadlineCard';
 import { translateText } from '@/lib/translate';
 import { DAYS, formatDayDate, timeOnDay } from '@/lib/task-types';
 import { BANK_ID } from '@/lib/calendar-grid';
@@ -90,7 +91,16 @@ export function DayListView({
   const [mode, setMode] = useState<'today' | 'week' | 'weekly'>('week');
   const todayInList = LIST_VIEW_DAYS.some(d => d.id === todayDayId);
   const todayOnly = todayInList && mode === 'today';
-  const weeklyOnly = mode === 'weekly';
+  // "All tasks": every one-off task of the week, earliest deadline first;
+  // tasks without one (no day, no picked date) come last.
+  const allMode = mode === 'weekly';
+  const allTasks = useMemo(() => tasks
+    .filter(t => !t.isDaily && !t.isCalendarOnly)
+    .sort((a, b) => (deadlineOf(a, weekStart) ?? '9').localeCompare(deadlineOf(b, weekStart) ?? '9')
+      || (a.sortOrder ?? 0) - (b.sortOrder ?? 0)), [tasks, weekStart]);
+  const setDueDate = useCallback((id: string, dueDate: string | undefined) => {
+    setTasks(prev => prev.map(t => t.id === id ? { ...t, dueDate } : t));
+  }, [setTasks]);
 
   const tasksByDay = useMemo(() => {
     const map: Record<string, Task[]> = {};
@@ -159,7 +169,7 @@ export function DayListView({
 
   const handleDragOver = useCallback((e: DragOverEvent) => {
     const { active, over } = e;
-    if (!over) return;
+    if (!over || allMode) return;
     const aid = active.id as string, oid = over.id as string;
     const realAid = getRealId(aid);
     const at = tasks.find(t => t.id === realAid);
@@ -170,7 +180,7 @@ export function DayListView({
     }
     const ot = tasks.find(t => t.id === getRealId(oid));
     if (ot && at.dayId !== ot.dayId) setTasks(prev => prev.map(t => t.id === realAid ? { ...t, dayId: ot.dayId } : t));
-  }, [tasks, setTasks]);
+  }, [tasks, setTasks, allMode]);
 
   const handleDragEnd = useCallback((e: DragEndEvent) => {
     const { active, over } = e;
@@ -183,7 +193,7 @@ export function DayListView({
     // same as dropping a library item onto the calendar grid.
     const lib = libraryTasks.find(lt => lt.id === aid);
     if (lib) {
-      const targetDay = isColumn(oid) ? oid : tasks.find(t => t.id === getRealId(oid))?.dayId;
+      const targetDay = allMode ? BANK_ID : isColumn(oid) ? oid : tasks.find(t => t.id === getRealId(oid))?.dayId;
       if (!targetDay) return;
       setTasks(prev => {
         const sortOrder = visibleDayTasks(prev, targetDay).reduce((m, t) => Math.max(m, (t.sortOrder ?? 0) + 1), 0);
@@ -197,7 +207,7 @@ export function DayListView({
       return;
     }
 
-    if (active.id !== over.id && !isColumn(oid)) {
+    if (!allMode && active.id !== over.id && !isColumn(oid)) {
       const realAid = getRealId(aid), realOid = getRealId(oid);
       if (tasks.find(t => t.id === realAid)?.isDaily) return;
       // The column is drawn by sortOrder, so the new order has to be written
@@ -211,7 +221,7 @@ export function DayListView({
         return oi > -1 && ni > -1 ? renumber(prev, arrayMove(dayTasks, oi, ni)) : prev;
       });
     }
-  }, [tasks, setTasks, libraryTasks]);
+  }, [tasks, setTasks, libraryTasks, allMode]);
 
   const activeTask = useMemo(() => {
     if (!activeId) return null;
@@ -241,7 +251,7 @@ export function DayListView({
 
       <div className="flex-1 flex flex-col gap-2 min-h-0 min-w-0 px-8 pt-5">
       <div className="flex items-center border border-input self-start">
-        {([...(todayInList ? [['today', 'Today']] : []), ['week', 'Whole week'], ['weekly', 'Weekly tasks']] as [typeof mode, string][]).map(([key, label]) => {
+        {([...(todayInList ? [['today', 'Today']] : []), ['week', 'Whole week'], ['weekly', 'All tasks']] as [typeof mode, string][]).map(([key, label]) => {
           const active = key === mode || (key === 'week' && mode === 'today' && !todayInList);
           return (
             <button
@@ -256,17 +266,17 @@ export function DayListView({
           );
         })}
       </div>
-      <div className={`flex-1 flex overflow-x-auto pb-2 min-h-0 scroll-thin ${todayOnly || weeklyOnly ? 'w-full' : ''}`}>
-        {weeklyOnly && (
-          <DayColumn key={BANK_ID} dayId={BANK_ID} label="Weekly tasks"
-            date="For the whole week, no set day" tasks={tasksByDay[BANK_ID]}
+      <div className={`flex-1 flex overflow-x-auto pb-2 min-h-0 scroll-thin ${todayOnly || allMode ? 'w-full' : ''}`}>
+        {allMode && (
+          <DayColumn key={BANK_ID} dayId={BANK_ID} label="By deadline"
+            date="All tasks this week" tasks={allTasks}
             isToday={false} onDelete={onDelete}
             onCycleStatus={onCycleStatus} onToggleDaily={onToggleDaily} onToggleWeekly={onToggleWeekly}
             onSetColor={onSetColor} onSplitTask={onSplitTask} onAddInline={addInlineTask}
-            onMoveTask={moveTask}
+            renderSide={t => <DeadlineCard task={t} weekStart={weekStart} onChange={setDueDate} />}
           />
         )}
-        {LIST_VIEW_DAYS.map((day, i) => (weeklyOnly || (todayOnly && day.id !== todayDayId)) ? null : (
+        {LIST_VIEW_DAYS.map((day, i) => (allMode || (todayOnly && day.id !== todayDayId)) ? null : (
           <DayColumn key={day.id} dayId={day.id} label={day.label}
             date={formatDayDate(weekStart, i)} tasks={tasksByDay[day.id]}
             isToday={todayDayId === day.id} onDelete={onDelete}

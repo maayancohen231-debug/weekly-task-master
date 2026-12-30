@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, type ReactNode } from 'react';
 import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { Plus, Loader2, X, Sparkles } from 'lucide-react';
@@ -18,13 +18,15 @@ interface DayColumnProps {
   onSetColor: (id: string, color: TaskColor) => void;
   onSplitTask: (id: string) => void;
   onAddInline: (dayId: string, text: string) => Promise<void>;
-  onMoveTask: (id: string, direction: 'up' | 'down') => void;
+  /** Not given when the list is ordered by something else (no up/down arrows). */
+  onMoveTask?: (id: string, direction: 'up' | 'down') => void;
+  renderSide?: (task: Task) => ReactNode;
 }
 
 export function DayColumn({
   dayId, label, date, tasks, isToday,
   onDelete, onCycleStatus, onToggleDaily, onToggleWeekly, onSetColor, onSplitTask, onAddInline,
-  onMoveTask,
+  onMoveTask, renderSide,
 }: DayColumnProps) {
   const { setNodeRef, isOver } = useDroppable({ id: dayId });
   const [isEditing, setIsEditing] = useState(false);
@@ -87,8 +89,9 @@ export function DayColumn({
               onToggleDaily={onToggleDaily} onToggleWeekly={onToggleWeekly}
               onSetColor={onSetColor}
               onSplitTask={onSplitTask}
-              onMoveUp={() => onMoveTask(task.id, 'up')}
-              onMoveDown={() => onMoveTask(task.id, 'down')}
+              onMoveUp={onMoveTask && (() => onMoveTask(task.id, 'up'))}
+              onMoveDown={onMoveTask && (() => onMoveTask(task.id, 'down'))}
+              side={renderSide?.(task)}
             />
           ))}
         </SortableContext>
