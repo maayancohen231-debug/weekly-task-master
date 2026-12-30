@@ -465,6 +465,13 @@ export const SHARED_WORK_CALENDARS: Array<{ id: string; name: string; prefix: st
  */
 const HIDDEN_CALENDAR_IDS = new Set(['maayan.c@217.co.il']);
 
+/**
+ * Placeholder blocks ("Busy") that another calendar mirrors next to her real
+ * events, with no details. She asked to hide them (30.12.2026). Free/busy
+ * blocks of SHARED_WORK_CALENDARS are kept: they are tagged with their project.
+ */
+const BUSY_PLACEHOLDER_RE = /^\s*(busy|עסוק|עסוקה|לא פנוי|לא פנויה)\s*$/i;
+
 /** Translate the Hebrew titles that are not cached yet. Returns a new array (same order). */
 export async function fillTranslations(events: GCalBusyEvent[]): Promise<GCalBusyEvent[]> {
   return Promise.all(events.map(async ev => {
@@ -520,6 +527,7 @@ export async function fetchWeekEvents(timeMinISO: string, timeMaxISO: string, op
       }
       return items
         .filter(ev => ev.start?.dateTime && ev.end?.dateTime) // skip all-day events
+        .filter(ev => cal.work || !BUSY_PLACEHOLDER_RE.test(ev.summary ?? ''))
         .map((ev): GCalBusyEvent => ({
           id: ev.id,
           // A calendar shared as "free/busy only" gives times without a title.
