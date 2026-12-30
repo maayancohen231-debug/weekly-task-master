@@ -85,10 +85,9 @@ export function DayListView({
   sidebarBefore, sidebarAfter,
 }: DayListViewProps) {
   const [activeId, setActiveId] = useState<string | null>(null);
-  // Opens on the whole week (Sun-Thu); "Today" narrows to today's column.
-  // Outside the current week (or on Fri/Sat, which the list doesn't cover)
-  // there's no "today" column.
-  const [mode, setMode] = useState<'today' | 'week' | 'weekly'>('week');
+  // Opens on "All tasks" (stored as 'weekly'); "Today" / "Whole week" switch
+  // to the day columns.
+  const [mode, setMode] = useState<'today' | 'week' | 'weekly'>('weekly');
   const todayInList = LIST_VIEW_DAYS.some(d => d.id === todayDayId);
   const todayOnly = todayInList && mode === 'today';
   // "All tasks": every one-off task of the week, earliest deadline first;
