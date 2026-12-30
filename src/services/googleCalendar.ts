@@ -456,8 +456,14 @@ function cachedCalendars(): Promise<GCalCalendar[]> {
 // creating, moving or renaming events: the share is read-only.
 export const SHARED_WORK_CALENDARS: Array<{ id: string; name: string; prefix: string }> = [
   { id: 'maayan.c@ibuildit.xyz', name: 'PUNCT (work)', prefix: 'Punct' },
-  { id: 'maayan.c@217.co.il', name: 'Duvdevan (work)', prefix: 'Duvdevan' },
 ];
+
+/**
+ * Calendars never shown in the planner, even when they are in her Google list.
+ * The Duvdevan work account is shared as free/busy only, so it added nothing
+ * but untitled "busy" blocks; she asked to turn it off (30.12.2026).
+ */
+const HIDDEN_CALENDAR_IDS = new Set(['maayan.c@217.co.il']);
 
 /** Translate the Hebrew titles that are not cached yet. Returns a new array (same order). */
 export async function fillTranslations(events: GCalBusyEvent[]): Promise<GCalBusyEvent[]> {
@@ -479,7 +485,7 @@ export async function fillTranslations(events: GCalBusyEvent[]): Promise<GCalBus
  * which is exactly the kind of gap this planner exists to prevent.
  */
 export async function fetchWeekEvents(timeMinISO: string, timeMaxISO: string, opts: { translate?: boolean } = {}): Promise<GCalBusyEvent[]> {
-  const own = await cachedCalendars();
+  const own = (await cachedCalendars()).filter(c => !HIDDEN_CALENDAR_IDS.has(c.id));
   const ownIds = new Set(own.map(c => c.id));
   const calendars: Array<GCalCalendar & { work?: { prefix: string } }> = [
     ...own.map(c => {
