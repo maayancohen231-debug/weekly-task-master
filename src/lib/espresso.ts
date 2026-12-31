@@ -78,31 +78,49 @@ export function useHiddenCategories() {
 }
 
 
-/** Small tag on an event card (redesign 2026-12-29): derived from the calendar, else the "Punct //" / "Duvdevan //" title prefix. */
-export type EventTagName = 'Punct' | 'Duvdevan' | 'Call' | 'Shabbat';
+/** Small tag on an event card: Punct / Duvdevan / Call / Shabbat, else the name of the calendar the event lives in. */
+export interface EventTag { label: string; bg: string; fg: string }
 
-export const EVENT_TAG_STYLES: Record<EventTagName, { bg: string; fg: string; dot: string }> = {
-  Punct: { bg: '#F4D9CC', fg: '#6E2F17', dot: '#D9805F' },
-  Duvdevan: { bg: '#D5E0CF', fg: '#2F4A2A', dot: '#7A9A6E' },
-  Call: { bg: '#F1DFB4', fg: '#5C4308', dot: '#C9A227' },
-  Shabbat: { bg: '#EBD5DC', fg: '#6A2C43', dot: '#B06A85' },
-};
+const NAMED_TAGS = {
+  Punct: { label: 'Punct', bg: '#F4D9CC', fg: '#6E2F17' },
+  Duvdevan: { label: 'Duvdevan', bg: '#D5E0CF', fg: '#2F4A2A' },
+  Call: { label: 'Call', bg: '#F1DFB4', fg: '#5C4308' },
+  Shabbat: { label: 'Shabbat', bg: '#EBD5DC', fg: '#6A2C43' },
+} satisfies Record<string, EventTag>;
 
-const TAG_BY_CALENDAR: Array<[EventTagName, RegExp]> = [
+const TAG_BY_CALENDAR: Array<[keyof typeof NAMED_TAGS, RegExp]> = [
   ['Shabbat', /shabbat|שבת/i],
   ['Punct', /punct|פונקט/i],
   ['Duvdevan', /duvdevan|דובדבן/i],
   ['Call', /\bcalls?\b|שיחה/i],
 ];
 
+/** Tag colours of every other calendar, by category. */
+const CATEGORY_TAG_COLORS: Record<EspressoCategory, { bg: string; fg: string }> = {
+  punct: NAMED_TAGS.Punct,
+  duvdevan: NAMED_TAGS.Duvdevan,
+  studies: { bg: '#D6E0EC', fg: '#28415F' },
+  friends: { bg: '#E3D9EC', fg: '#4B2F66' },
+  trips: { bg: '#CFE3E1', fg: '#1F4A47' },
+  personal: { bg: '#EAE4DD', fg: '#4A3F37' },
+};
+
 const PREFIX_RE = /^\s*(punct|duvdevan)\s*(?:\/\/|:)\s*/i;
 
-/** Tag (or null) for an event, and its title without the "Punct //" / "Duvdevan //" prefix. */
-export function eventTag(calendarName: string | undefined | null, title: string): { tag: EventTagName | null; title: string } {
+function calendarTag(calendarName: string): EventTag {
+  const { bg, fg } = CATEGORY_TAG_COLORS[categoryOf(calendarName)];
+  // Google names the main calendar after its email address.
+  const name = calendarName.includes('@') ? '' : calendarName.replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').trim();
+  return { label: name || 'Personal', bg, fg };
+}
+
+/** Tag (null only when the event has no calendar), and the title without the "Punct //" / "Duvdevan //" prefix. */
+export function eventTag(calendarName: string | undefined | null, title: string): { tag: EventTag | null; title: string } {
   const m = title.match(PREFIX_RE);
   const shown = m ? title.slice(m[0].length) || title : title;
-  let tag: EventTagName | null = null;
-  if (calendarName) for (const [t, re] of TAG_BY_CALENDAR) if (re.test(calendarName)) { tag = t; break; }
-  if (!tag && m) tag = m[1].toLowerCase() === 'punct' ? 'Punct' : 'Duvdevan';
+  let tag: EventTag | null = null;
+  if (calendarName) for (const [t, re] of TAG_BY_CALENDAR) if (re.test(calendarName)) { tag = NAMED_TAGS[t]; break; }
+  if (!tag && m) tag = m[1].toLowerCase() === 'punct' ? NAMED_TAGS.Punct : NAMED_TAGS.Duvdevan;
+  if (!tag && calendarName) tag = calendarTag(calendarName);
   return { tag, title: shown };
 }

@@ -1,47 +1,45 @@
 import type { ReactNode } from 'react';
-import { EVENT_TAG_STYLES, type EventTagName } from '@/lib/espresso';
+import type { EventTag } from '@/lib/espresso';
+import { useEnglish } from '@/lib/useEnglish';
 
 interface Props {
   title: string;
   hasTitle: boolean;
-  tag: EventTagName | null;
+  tag: EventTag | null;
   startLabel?: string;
   height: number;
   icons?: ReactNode;
 }
 
-/** Inside of an event card on the hourly grid: title, small status square, tag and start time. */
+/** Inside of an event card on the hourly grid: title, calendar tag and start time. Short cards keep the tag beside the title. */
 export function EventCardBody({ title, hasTitle, tag, startLabel, height, icons }: Props) {
+  const label = useEnglish(tag?.label);
   const showFooter = height >= 56 && (!!tag || !!startLabel);
   const lines = Math.max(1, Math.floor((height - 16 - (showFooter ? 24 : 0)) / 17));
-  const t = tag ? EVENT_TAG_STYLES[tag] : null;
-  // Short cards have no room for the tag, so the project goes back in front of the title.
-  const prefix = !showFooter && title && (tag === 'Punct' || tag === 'Duvdevan') && !title.toLowerCase().startsWith(tag.toLowerCase())
-    ? `${tag} // ` : '';
+  const chip = (className: string) => tag && (
+    <span
+      title={label}
+      className={`truncate text-[9.5px] leading-[12px] px-1 font-medium ${className}`}
+      style={{ backgroundColor: tag.bg, color: tag.fg }}
+    >
+      {label}
+    </span>
+  );
   return (
     <div className="relative h-full min-w-0 flex flex-col overflow-hidden">
-      <span
-        aria-hidden
-        className="absolute top-[3px] right-0 w-[6px] h-[6px]"
-        style={{ backgroundColor: t?.dot ?? '#CFC6BE' }}
-      />
-      <p
-        dir="auto"
-        className={`font-card text-[14px] leading-[17px] pr-3 ${hasTitle ? '' : 'italic opacity-60'}`}
-        style={{ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: lines, overflow: 'hidden', overflowWrap: 'normal', wordBreak: 'normal' }}
-      >
-        {icons}{prefix}{title || '(No title)'}
-      </p>
+      <div className="flex items-start gap-1 min-w-0">
+        <p
+          dir="auto"
+          className={`flex-1 min-w-0 font-card text-[14px] leading-[17px] ${hasTitle ? '' : 'italic opacity-60'}`}
+          style={{ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: lines, overflow: 'hidden', overflowWrap: 'normal', wordBreak: 'normal' }}
+        >
+          {icons}{title || '(No title)'}
+        </p>
+        {!showFooter && chip('shrink-0 max-w-[45%] py-px mt-px')}
+      </div>
       {showFooter && (
         <div className="mt-auto pt-1 flex items-center justify-between gap-1 min-w-0">
-          {t && tag ? (
-            <span
-              className="min-w-0 truncate text-[9.5px] leading-[12px] px-1 py-[3px] font-medium"
-              style={{ backgroundColor: t.bg, color: t.fg }}
-            >
-              {tag}
-            </span>
-          ) : <span />}
+          {chip('min-w-0 py-[3px]') ?? <span />}
           {startLabel && <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">{startLabel}</span>}
         </div>
       )}
