@@ -18,12 +18,12 @@ export interface CategoryStyle {
 }
 
 export const ESPRESSO_CATEGORIES: CategoryStyle[] = [
-  { id: 'duvdevan', label: 'Duvdevan', bg: '#CBB4A0', fg: '#3A241C' },
+  { id: 'duvdevan', label: 'Duvdevan', bg: '#D9574C', fg: '#FFFFFF' },
   { id: 'studies', label: 'Studies', bg: '#E6D7C3', fg: '#3A241C' },
   { id: 'personal', label: 'Personal', bg: '#EFE8DC', fg: '#3A241C', ring: '#DDD0BC' },
   { id: 'friends', label: 'Friends & family', bg: '#916549', fg: '#FFFFFF' },
   { id: 'trips', label: 'Trips & travel', bg: '#59392D', fg: '#FFFFFF' },
-  { id: 'punct', label: 'PUNCT', bg: '#3A241C', fg: '#FFFFFF' },
+  { id: 'punct', label: 'PUNCT', bg: '#F2CB45', fg: '#4F3B00' },
 ];
 
 const BY_ID = Object.fromEntries(ESPRESSO_CATEGORIES.map(c => [c.id, c])) as Record<EspressoCategory, CategoryStyle>;
@@ -82,9 +82,9 @@ export function useHiddenCategories() {
 export interface EventTag { label: string; bg: string; fg: string }
 
 const NAMED_TAGS = {
-  Punct: { label: 'Punct', bg: '#F4D9CC', fg: '#6E2F17' },
-  Duvdevan: { label: 'Duvdevan', bg: '#D5E0CF', fg: '#2F4A2A' },
-  Call: { label: 'Call', bg: '#F1DFB4', fg: '#5C4308' },
+  Punct: { label: 'Punct', bg: '#FAE28C', fg: '#4F3B00' },
+  Duvdevan: { label: 'Duvdevan', bg: '#F3B5AE', fg: '#701414' },
+  Call: { label: 'Call', bg: '#D5E0CF', fg: '#2F4A2A' },
   Shabbat: { label: 'Shabbat', bg: '#EBD5DC', fg: '#6A2C43' },
 } satisfies Record<string, EventTag>;
 
