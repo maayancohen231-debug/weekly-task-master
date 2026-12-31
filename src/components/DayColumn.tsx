@@ -21,12 +21,15 @@ interface DayColumnProps {
   /** Not given when the list is ordered by something else (no up/down arrows). */
   onMoveTask?: (id: string, direction: 'up' | 'down') => void;
   renderSide?: (task: Task) => ReactNode;
+  renderTag?: (task: Task) => { tag: ReactNode; title: string };
+  /** A single wide list: narrower, centred, one line per task. */
+  narrow?: boolean;
 }
 
 export function DayColumn({
   dayId, label, date, tasks, isToday,
   onDelete, onCycleStatus, onToggleDaily, onToggleWeekly, onSetColor, onSplitTask, onAddInline,
-  onMoveTask, renderSide,
+  onMoveTask, renderSide, renderTag, narrow = false,
 }: DayColumnProps) {
   const { setNodeRef, isOver } = useDroppable({ id: dayId });
   const [isEditing, setIsEditing] = useState(false);
@@ -61,7 +64,7 @@ export function DayColumn({
   return (
     <div
       ref={setNodeRef}
-      className={`flex-1 min-w-[180px] flex flex-col transition-base border-r border-border last:border-r-0 ${
+      className={`flex-1 min-w-[180px] flex flex-col transition-base ${narrow ? 'max-w-[680px] mx-auto' : 'border-r border-border last:border-r-0'} ${
         isOver ? 'bg-muted/60' : ''
       }`}
     >
@@ -92,6 +95,8 @@ export function DayColumn({
               onMoveUp={onMoveTask && (() => onMoveTask(task.id, 'up'))}
               onMoveDown={onMoveTask && (() => onMoveTask(task.id, 'down'))}
               side={renderSide?.(task)}
+              compact={narrow}
+              {...renderTag?.(task)}
             />
           ))}
         </SortableContext>

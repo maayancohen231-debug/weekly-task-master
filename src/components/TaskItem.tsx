@@ -22,11 +22,17 @@ interface TaskItemProps {
   isOverlay?: boolean;
   /** Small card at the side of the title (the deadline, in "All tasks"). */
   side?: ReactNode;
+  /** Calendar tag shown beside the title (list view). */
+  tag?: ReactNode;
+  /** Title to show instead of the content (without its "Punct //" prefix). */
+  title?: string;
+  /** One-line row: the action buttons sit beside the title, not under it. */
+  compact?: boolean;
 }
 
 export function TaskItem({
   task, onDelete, onCycleStatus, onToggleDaily, onToggleWeekly, onSetColor, onSplitTask,
-  onMoveUp, onMoveDown, onAddToCalendar, isSynced = false, isOverlay = false, side,
+  onMoveUp, onMoveDown, onAddToCalendar, isSynced = false, isOverlay = false, side, tag, title, compact = false,
 }: TaskItemProps) {
   const [showColorPicker, setShowColorPicker] = useState(false);
   const colorRef = useRef<HTMLDivElement>(null);
@@ -47,17 +53,17 @@ export function TaskItem({
       style={style}
       {...attributes}
       {...listeners}
-      className={`group relative flex flex-col gap-1 px-1 py-3 border-0 border-b transition-base cursor-grab active:cursor-grabbing ${statusClasses[task.status]} ${statusBorderClasses[task.status]} ${
+      className={`group relative flex ${compact ? 'items-center gap-2 py-2' : 'flex-col gap-1 py-3'} px-1 border-0 border-b transition-base cursor-grab active:cursor-grabbing ${statusClasses[task.status]} ${statusBorderClasses[task.status]} ${
         isOverlay ? 'bg-card border border-input' : 'hover:bg-muted/40'
       }`}
       onClick={() => onCycleStatus?.(task.id)}
     >
-      <div className="flex items-center gap-2">
+      <div className={`flex items-center gap-2 ${compact ? 'flex-1 min-w-0' : ''}`}>
         <GripVertical size={14} className="shrink-0 text-muted-foreground/20 group-hover:text-muted-foreground/40 transition-base" />
 
         <span className={`shrink-0 w-4 h-4 border flex items-center justify-center transition-base ${task.status === 'none' ? 'border-input bg-card' : task.status === 'green' ? 'border-primary bg-primary text-primary-foreground' : task.status === 'yellow' ? 'border-[hsl(var(--status-yellow))] bg-[hsl(var(--status-yellow))] text-white' : 'border-destructive bg-destructive text-white'}`}>{task.status !== 'none' && <Check size={11} strokeWidth={3} />}</span>
 
-        <div className="flex-1 min-w-0 flex items-center gap-1">
+        <div className={`flex-1 min-w-0 flex items-center gap-1 ${compact ? '' : 'flex-wrap'}`}>
           {task.isDaily && (
             <Repeat size={10} className="shrink-0 text-primary/50" />
           )}
@@ -70,8 +76,8 @@ export function TaskItem({
           {isSynced && (
             <span className="shrink-0 w-1.5 h-1.5 rounded-full bg-[hsl(var(--task-blue))]" title="Added to Google Calendar" />
           )}
-          <p className={`flex-1 text-[14px] leading-snug break-words ${task.status === 'green' ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
-            {task.content}
+          <p className={`flex-1 ${compact ? '' : 'min-w-[110px]'} text-[14px] leading-snug break-words ${task.status === 'green' ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
+            {title ?? task.content}
           </p>
           {task.startTime && (
             <span className="shrink-0 flex items-center gap-0.5 text-[10px] text-muted-foreground/60" title={`${task.startTime} · ${task.durationMinutes ?? 30} min`}>
@@ -79,13 +85,14 @@ export function TaskItem({
               {task.startTime}
             </span>
           )}
+          {tag}
           {side}
         </div>
       </div>
 
       {/* Its own row + flex-wrap so a narrow card can never squeeze delete out of view
           the way it did when this shared a single non-wrapping row with the content. */}
-      <div className="flex items-center flex-wrap justify-end gap-0.5 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 transition-base">
+      <div className={`flex items-center justify-end gap-0.5 ${compact ? 'shrink-0' : 'flex-wrap'} [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 transition-base`}>
         {onMoveUp && (
           <button
             onClick={(e) => { e.stopPropagation(); onMoveUp(); }}

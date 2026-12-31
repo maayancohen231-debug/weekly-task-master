@@ -2164,6 +2164,9 @@ function Planner({ onNavigateAcademic, onNavigateGantt, panel = false }: { onNav
             onCycleStatus={cycleStatus}
             onToggleDaily={toggleDaily} onToggleWeekly={toggleWeekly}
             onSetColor={setTaskColor}
+            calendars={calendarsByUse}
+            onSetCalendar={setTaskCalendar}
+            syncedCalendarId={id => syncedEvents[id]?.calendarId}
             onSplitTask={splitTask}
             libraryTasks={libraryTasks}
             onAddLibraryTask={addLibraryTask}

@@ -11,11 +11,13 @@ interface Props {
   icons?: ReactNode;
 }
 
-/** Inside of an event card on the hourly grid: title, calendar tag and start time. Short cards keep the tag beside the title. */
+/** Inside of an event card on the hourly grid: calendar tag and start time on top, then the title.
+ * The tag sits on top so it stays visible when another card overlaps the lower part.
+ * Short cards keep the tag beside the title. */
 export function EventCardBody({ title, hasTitle, tag, startLabel, height, icons }: Props) {
   const label = useEnglish(tag?.label);
-  const showFooter = height >= 56 && (!!tag || !!startLabel);
-  const lines = Math.max(1, Math.floor((height - 16 - (showFooter ? 24 : 0)) / 17));
+  const showHeader = height >= 56 && (!!tag || !!startLabel);
+  const lines = Math.max(1, Math.floor((height - 16 - (showHeader ? 22 : 0)) / 17));
   const chip = (className: string) => tag && (
     <span
       title={label}
@@ -27,6 +29,12 @@ export function EventCardBody({ title, hasTitle, tag, startLabel, height, icons 
   );
   return (
     <div className="relative h-full min-w-0 flex flex-col overflow-hidden">
+      {showHeader && (
+        <div className="mb-1 flex items-center justify-between gap-1 min-w-0">
+          {chip('min-w-0 py-[3px]') ?? <span />}
+          {startLabel && <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">{startLabel}</span>}
+        </div>
+      )}
       <div className="flex items-start gap-1 min-w-0">
         <p
           dir="auto"
@@ -35,14 +43,8 @@ export function EventCardBody({ title, hasTitle, tag, startLabel, height, icons 
         >
           {icons}{title || '(No title)'}
         </p>
-        {!showFooter && chip('shrink-0 max-w-[45%] py-px mt-px')}
+        {!showHeader && chip('shrink-0 max-w-[45%] py-px mt-px')}
       </div>
-      {showFooter && (
-        <div className="mt-auto pt-1 flex items-center justify-between gap-1 min-w-0">
-          {chip('min-w-0 py-[3px]') ?? <span />}
-          {startLabel && <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">{startLabel}</span>}
-        </div>
-      )}
     </div>
   );
 }

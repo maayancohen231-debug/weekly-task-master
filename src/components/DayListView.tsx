@@ -9,6 +9,9 @@ import { DayColumn } from './DayColumn';
 import { TaskItem } from './TaskItem';
 import { LibraryPanel } from './LibraryPanel';
 import { DeadlineCard, deadlineOf } from './DeadlineCard';
+import { ListCalendarTag } from './ListCalendarTag';
+import { eventTag } from '@/lib/espresso';
+import type { GCalCalendar } from '@/services/googleCalendar';
 import { translateText } from '@/lib/translate';
 import { DAYS, formatDayDate, timeOnDay } from '@/lib/task-types';
 import { BANK_ID } from '@/lib/calendar-grid';
@@ -58,6 +61,10 @@ interface DayListViewProps {
   onToggleDaily: (id: string) => void;
   onToggleWeekly: (id: string) => void;
   onSetColor: (id: string, color: TaskColor) => void;
+  calendars: GCalCalendar[];
+  onSetCalendar: (id: string, calendarId: string) => void;
+  /** Calendar a task's Google event already lives in, when the task itself names none. */
+  syncedCalendarId: (id: string) => string | undefined;
   onSplitTask: (id: string) => void;
   libraryTasks: LibraryTask[];
   onAddLibraryTask: (task: LibraryTask) => void;
@@ -82,7 +89,7 @@ export function DayListView({
   tasks, weekStart, todayDayId, setTasks,
   onDelete, onCycleStatus, onToggleDaily, onToggleWeekly, onSetColor, onSplitTask,
   libraryTasks, onAddLibraryTask, onDeleteLibraryTask, onSetLibraryColor, onSetLibraryDuration,
-  sidebarBefore, sidebarAfter,
+  sidebarBefore, sidebarAfter, calendars, onSetCalendar, syncedCalendarId,
 }: DayListViewProps) {
   const [activeId, setActiveId] = useState<string | null>(null);
   // Opens on "All tasks" (stored as 'weekly'); "Today" / "Whole week" switch
@@ -100,6 +107,16 @@ export function DayListView({
   const setDueDate = useCallback((id: string, dueDate: string | undefined) => {
     setTasks(prev => prev.map(t => t.id === id ? { ...t, dueDate } : t));
   }, [setTasks]);
+
+  const renderTag = (t: Task) => {
+    const calendarId = t.calendarId ?? syncedCalendarId(t.id);
+    const { tag, title } = eventTag(calendars.find(c => c.id === calendarId)?.summary, t.content);
+    return {
+      title,
+      tag: <ListCalendarTag tag={tag} calendars={calendars} calendarId={calendarId}
+        onSelect={cal => onSetCalendar(t.id, cal)} />,
+    };
+  };
 
   const tasksByDay = useMemo(() => {
     const map: Record<string, Task[]> = {};
@@ -272,6 +289,7 @@ export function DayListView({
             isToday={false} onDelete={onDelete}
             onCycleStatus={onCycleStatus} onToggleDaily={onToggleDaily} onToggleWeekly={onToggleWeekly}
             onSetColor={onSetColor} onSplitTask={onSplitTask} onAddInline={addInlineTask}
+            narrow renderTag={renderTag}
             renderSide={t => <DeadlineCard task={t} weekStart={weekStart} onChange={setDueDate} />}
           />
         )}
@@ -282,6 +300,7 @@ export function DayListView({
             onCycleStatus={onCycleStatus} onToggleDaily={onToggleDaily} onToggleWeekly={onToggleWeekly}
             onSetColor={onSetColor} onSplitTask={onSplitTask} onAddInline={addInlineTask}
             onMoveTask={moveTask}
+            narrow={todayOnly} renderTag={renderTag}
           />
         ))}
       </div>
