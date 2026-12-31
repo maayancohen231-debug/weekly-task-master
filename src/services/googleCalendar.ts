@@ -413,17 +413,31 @@ export async function getValidToken(): Promise<string> {
 
 // ── Calendar API calls ────────────────────────────────────────────────────────
 
+async function isRateLimited(res: Response): Promise<boolean> {
+  if (res.status === 429) return true;
+  if (res.status !== 403) return false;
+  const body = await res.clone().json().catch(() => ({}));
+  return /ratelimitexceeded/i.test(body?.error?.errors?.[0]?.reason ?? '');
+}
+
 async function gcalFetch(path: string, options: RequestInit = {}): Promise<Response> {
   const token = await getValidToken();
   const url = path.startsWith('http') ? path : `https://www.googleapis.com/calendar/v3${path}`;
-  const res = await fetch(url, {
-    ...options,
-    headers: {
-      'Authorization': `Bearer ${token}`,
-      'Content-Type': 'application/json',
-      ...(options.headers ?? {}),
-    },
-  });
+  // Google refuses bursts ("Rate Limit Exceeded"), e.g. when a new week creates
+  // many events at once. A refused request was not carried out, so send it again.
+  let res: Response;
+  for (let attempt = 0; ; attempt++) {
+    res = await fetch(url, {
+      ...options,
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        ...(options.headers ?? {}),
+      },
+    });
+    if (attempt >= 5 || !(await isRateLimited(res))) break;
+    await new Promise(r => setTimeout(r, 1000 * 2 ** attempt + Math.random() * 1000));
+  }
   if (res.status === 401) {
     clearToken();
     throw new Error('Google Calendar session expired. Please reconnect.');
@@ -774,7 +788,7 @@ const CALENDAR_RULES: Array<{ calKey: string; keywords: string[] }> = [
   },
   {
     calKey: 'trips',
-    keywords: ['trip', 'travel', 'flight', 'hotel', 'vacation', 'airport', 'thailand', 'abroad', 'mitzpe', 'tzora', 'טיול', 'נסיעה'],
+    keywords: ['trip', 'flight', 'hotel', 'vacation', 'airport', 'thailand', 'abroad', 'mitzpe', 'tzora', 'טיול'],
   },
   {
     calKey: 'studies',
