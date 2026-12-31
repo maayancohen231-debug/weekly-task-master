@@ -45,6 +45,11 @@ export function getDisplayTitle(originalTitle: string, fallback: string = origin
   return overrides[key] ?? DEFAULT_OVERRIDES[key] ?? fallback;
 }
 
+/** Every rename that shows here: real title (lower case) to shown title. */
+export function allTitleOverrides(): Record<string, string> {
+  return { ...DEFAULT_OVERRIDES, ...loadOverrides() };
+}
+
 /** Returns the custom override for this title, if she's set one herself (not counting the seeded defaults) — used to pre-fill the rename input with what she actually typed, not the resolved display text. */
 export function getOwnOverride(originalTitle: string): string {
   return loadOverrides()[normalize(originalTitle)] ?? '';

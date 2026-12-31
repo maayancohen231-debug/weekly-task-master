@@ -32,6 +32,7 @@ export interface GCalCalendar {
   backgroundColor?: string;
   primary?: boolean;
   selected?: boolean;
+  accessRole?: string;
 }
 
 export interface GCalBusyEvent {
@@ -648,6 +649,23 @@ export async function renameCalendarEvent(calendarId: string, eventId: string, t
     method: 'PATCH',
     body: JSON.stringify({ summary: title }),
   });
+}
+
+/**
+ * Events since a date on a calendar she owns: single events, repeating series
+ * (once each) and occurrences edited on their own. Other people's calendars and
+ * the read-only work calendars return nothing.
+ */
+export async function listOwnedEventsForRename(cal: GCalCalendar, sinceISO: string): Promise<Array<{ id: string; title: string }>> {
+  if (cal.accessRole !== 'owner' || HIDDEN_CALENDAR_IDS.has(cal.id) || SHARED_WORK_CALENDARS.some(w => w.id === cal.id)) return [];
+  const out: Array<{ id: string; title: string }> = [];
+  const params = new URLSearchParams({ timeMin: sinceISO, maxResults: '2500', fields: 'nextPageToken,items(id,summary,status)' });
+  for (;;) {
+    const data = await (await gcalFetch(`/calendars/${encodeURIComponent(cal.id)}/events?${params}`)).json();
+    for (const ev of data.items ?? []) if (ev.summary && ev.status !== 'cancelled') out.push({ id: ev.id, title: ev.summary });
+    if (!data.nextPageToken) return out;
+    params.set('pageToken', data.nextPageToken);
+  }
 }
 
 /**

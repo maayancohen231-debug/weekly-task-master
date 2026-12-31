@@ -1,3 +1,4 @@
+import { pushOldRenames } from '@/lib/pushOldRenames';
 import { getDisplayTitle, setTitleOverride } from '@/lib/eventTitleOverrides';
 import { applyCalendarOverrides, hideCopies, sameTitle, loadCalendarOverrides, setCalendarOverride } from '@/lib/shownEvents';
 import { English } from '@/lib/useEnglish';
@@ -412,6 +413,22 @@ function Planner({ onNavigateAcademic, onNavigateGantt, panel = false }: { onNav
       }
     });
   }, [gcalConnected, recoverGcalConnection]);
+
+  // One time (R-2920): older planner-only event names go to Google. Waits a few
+  // seconds so names from her other devices arrive first; skipped in the side
+  // panel, where the browser blocks the approval dialog.
+  const oldRenamesStartedRef = useRef(false);
+  useEffect(() => {
+    if (!gcalConnected || calendars.length === 0 || window.self !== window.top) return;
+    const timer = setTimeout(() => {
+      if (oldRenamesStartedRef.current) return;
+      oldRenamesStartedRef.current = true;
+      pushOldRenames(calendars)
+        .then(msg => { if (msg) { alert(msg); setBusyReloadTick(n => n + 1); } })
+        .catch(err => console.warn('[App] old renames not pushed, will retry next visit', err));
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [gcalConnected, calendars]);
 
   // Pull existing Google Calendar events for the visible week, bucketed by day.
   const busyFetchRef = useRef(0);
