@@ -40,7 +40,8 @@ interface WeekCalendarGridProps {
   learnedCalendarKeywords?: Record<string, string>;
   onDeleteBusyEvent?: (event: GCalBusyEvent) => void;
   onResizeBusyEvent?: (event: GCalBusyEvent, durationMinutes: number) => void;
-  onEditBusyEventTime?: (event: GCalBusyEvent, start: string, end: string) => void;
+  onEditBusyEventTime?: (event: GCalBusyEvent, start: string, end: string) => Promise<void>;
+  onRenameBusyEvent?: (event: GCalBusyEvent, title: string) => Promise<void>;
   onSetBusyEventCalendar?: (event: GCalBusyEvent, calendarId: string) => void;
   onQuickAdd?: (dayId: string, time: string, text: string) => void;
 }
@@ -94,7 +95,7 @@ function dayOfMonth(dateStr: string): string {
 
 export function WeekCalendarGrid({
   days, todayDayId, scheduledTasksByDay, busyEventsByDay, syncedTaskIds, syncedEvents,
-  onDelete, onDuplicate, onEdit, onSetColor, onResize, calendars, onSetCalendar, learnedCalendarKeywords, onDeleteBusyEvent, onResizeBusyEvent, onEditBusyEventTime, onSetBusyEventCalendar, onQuickAdd,
+  onDelete, onDuplicate, onEdit, onSetColor, onResize, calendars, onSetCalendar, learnedCalendarKeywords, onDeleteBusyEvent, onResizeBusyEvent, onEditBusyEventTime, onRenameBusyEvent, onSetBusyEventCalendar, onQuickAdd,
 }: WeekCalendarGridProps) {
   const tzLabel = useMemo(timezoneLabel, []);
 
@@ -310,6 +311,7 @@ export function WeekCalendarGrid({
                         onDelete={onDeleteBusyEvent}
                         onResize={onResizeBusyEvent}
                         onEditTime={onEditBusyEventTime}
+                        onRename={onRenameBusyEvent}
                         calendars={calendars}
                         onSetCalendar={onSetBusyEventCalendar}
                       />

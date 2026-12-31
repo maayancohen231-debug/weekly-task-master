@@ -1,3 +1,6 @@
+// Since R-2919 a rename of an event she can edit is written to Google itself;
+// this map serves read-only events, ones Google refuses to rename, and older renames.
+//
 // Lets her rename how ANY synced Google Calendar event displays here,
 // even a recurring/fixed one she doesn't control the wording of (a
 // third-party service's own auto-generated summary, a work calendar's

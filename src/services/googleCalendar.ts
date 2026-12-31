@@ -651,6 +651,18 @@ export async function renameCalendarEvent(calendarId: string, eventId: string, t
 }
 
 /**
+ * Rename an event in Google; a repeating event is renamed as a whole series.
+ * An occurrence that was edited on its own keeps its own title in Google, so
+ * the one she renamed is checked and fixed too.
+ */
+export async function renameEventOrSeries(calendarId: string, eventId: string, seriesId: string | undefined, title: string): Promise<void> {
+  await renameCalendarEvent(calendarId, seriesId ?? eventId, title);
+  if (!seriesId) return;
+  const res = await gcalFetch(`/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}?fields=summary`);
+  if ((await res.json()).summary !== title) await renameCalendarEvent(calendarId, eventId, title);
+}
+
+/**
  * Move an existing event to a different calendar, via Google's dedicated
  * `move` endpoint (preserves the event id/attendees/etc., unlike a
  * delete+recreate) — used to let her reassign which calendar a real

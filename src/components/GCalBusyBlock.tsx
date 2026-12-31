@@ -25,7 +25,8 @@ interface GCalBusyBlockProps {
   zIndex?: number;
   onDelete?: (event: GCalBusyEvent) => void;
   onResize?: (event: GCalBusyEvent, durationMinutes: number) => void;
-  onEditTime?: (event: GCalBusyEvent, start: string, end: string) => void;
+  onEditTime?: (event: GCalBusyEvent, start: string, end: string) => Promise<void>;
+  onRename?: (event: GCalBusyEvent, title: string) => Promise<void>;
   calendars?: GCalCalendar[];
   onSetCalendar?: (event: GCalBusyEvent, calendarId: string) => void;
   isOverlay?: boolean;
@@ -39,7 +40,7 @@ function formatEventTime(iso: string): string {
 }
 
 export function GCalBusyBlock({
-  event, top, height, left, width, zIndex = 5, onDelete, onResize, onEditTime, calendars, onSetCalendar, isOverlay = false, pxPerMinute = BASE_PX_PER_MINUTE,
+  event, top, height, left, width, zIndex = 5, onDelete, onResize, onEditTime, onRename, calendars, onSetCalendar, isOverlay = false, pxPerMinute = BASE_PX_PER_MINUTE,
   hasOverlappingSecondary = false,
 }: GCalBusyBlockProps) {
   const [resizeDeltaPx, setResizeDeltaPx] = useState<number | null>(null);
@@ -70,6 +71,7 @@ export function GCalBusyBlock({
   const [endDraft, setEndDraft] = useState<string | null>(null);
   const [timeError, setTimeError] = useState(false);
   const canEditTime = !!onEditTime && !ro;
+  const canRename = !!onRename && !ro;
   const atTime = (iso: string, hhmm: string) => {
     const d = new Date(iso);
     const [h, m] = hhmm.split(':').map(Number);
@@ -83,21 +85,30 @@ export function GCalBusyBlock({
     return { start, end };
   };
   const openRename = () => {
-    setRenameDraft(getOwnOverride(event.title));
+    setRenameDraft(canRename ? displayTitle : getOwnOverride(event.title));
     setStartDraft(formatEventTime(event.start)); setEndDraft(null); setTimeError(false);
     renamePicker.open();
   };
   const saveRename = async () => {
+    let timeSaved: Promise<void> | undefined;
     if (canEditTime && (startDraft !== formatEventTime(event.start) || endDraft !== null)) {
       const { start, end } = draftTimes();
       if (end <= start) { setTimeError(true); return; }
       if (start.getTime() !== new Date(event.start).getTime() || end.getTime() !== new Date(event.end).getTime()) {
-        onEditTime!(event, start.toISOString(), end.toISOString());
+        timeSaved = onEditTime!(event, start.toISOString(), end.toISOString());
       }
     }
     renamePicker.close();
     // Hebrew is translated to English before it is shown (her rule; 9.12).
-    const text = /[\u0590-\u05FF]/.test(renameDraft) ? await translateText(renameDraft.trim()) : renameDraft;
+    const text = /[\u0590-\u05FF]/.test(renameDraft) ? await translateText(renameDraft.trim()) : renameDraft.trim();
+    if (canRename) {
+      // Untouched name: nothing to write, unless it was so far saved only here.
+      if (!text || (text === displayTitle && !getOwnOverride(event.title))) return;
+      await timeSaved;
+      await onRename!(event, text);
+      setRenameVersion(v => v + 1);
+      return;
+    }
     setTitleOverride(event.title, text); setRenameVersion(v => v + 1);
   };
   const displayHeight = resizeDeltaPx !== null ? Math.max(20, height + resizeDeltaPx) : height;
@@ -226,7 +237,7 @@ export function GCalBusyBlock({
         >
           <input
             value={renameDraft}
-            onChange={(e) => setRenameDraft(e.target.value)}
+            onChange={(e) => setRenameDraft(e.target.value)} onFocus={(e) => e.target.select()}
             onKeyDown={(e) => { if (e.key === 'Enter') saveRename(); if (e.key === 'Escape') renamePicker.close(); }}
             dir="auto"
             autoFocus
@@ -256,8 +267,8 @@ export function GCalBusyBlock({
           )}
           {timeError && <p className="text-[10px] text-destructive">End time must be after the start time.</p>}
           <p className="text-[10px] text-muted-foreground/70">
-            {canEditTime
-              ? 'The time also changes in Google Calendar. The name changes only here.'
+            {canRename
+              ? `Also changes in Google Calendar${event.recurringEventId ? ' (the name: in every repeat)' : ''}.`
               : 'Only changes how it shows here — the real Google Calendar event is untouched.'}
           </p>
           <div className="flex gap-1.5">

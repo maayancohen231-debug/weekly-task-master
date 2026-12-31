@@ -1,4 +1,5 @@
-import { applyCalendarOverrides, hideCopies, loadCalendarOverrides, setCalendarOverride } from '@/lib/shownEvents';
+import { getDisplayTitle, setTitleOverride } from '@/lib/eventTitleOverrides';
+import { applyCalendarOverrides, hideCopies, sameTitle, loadCalendarOverrides, setCalendarOverride } from '@/lib/shownEvents';
 import { English } from '@/lib/useEnglish';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { isHiddenPunctTask, withPunctEnglish } from './lib/punctImport';
@@ -15,7 +16,7 @@ import { GoalsGantt } from '@/components/GoalsGantt';
 import {
   isConfigured, isTokenValid, requestToken,
   refreshAccessToken, getStoredRefreshToken, clearAllTokens, connectPersistent,
-  loadSyncedEvents, createCalendarEvent, updateCalendarEvent, deleteCalendarEvent, moveCalendarEvent,
+  loadSyncedEvents, createCalendarEvent, updateCalendarEvent, deleteCalendarEvent, moveCalendarEvent, renameEventOrSeries,
   saveSyncedEvent, renameCalendarEvent, fetchWeekEvents, fillTranslations, fetchCalendars, matchCalendarName, resolveLearnedOrRuleMatch,
   type SyncedEventInfo, type GCalBusyEvent, type GCalCalendar,
 } from '@/services/googleCalendar';
@@ -828,7 +829,11 @@ function Planner({ onNavigateAcademic, onNavigateGantt, panel = false }: { onNav
   const syncTaskToCalendar = useCallback(async (
     syncKey: string, content: string, dayIndex: number, time: string, duration: number, existingCalendarId?: string,
   ) => {
-    if (!gcalConnected || calendars.length === 0) return;
+    if (!gcalConnected || calendars.length === 0) {
+      // Already in Google, so this edit would be lost there: say so.
+      if (syncedEvents[syncKey]) setGcalSyncError(`"${content}" changed only here: Google Calendar is not connected. Reconnect and make the change again.`);
+      return;
+    }
     let calendarId = existingCalendarId;
     if (!calendarId) {
       const confident = resolveLearnedOrRuleMatch(content, calendars, learnedCalendarKeywords);
@@ -865,6 +870,7 @@ function Planner({ onNavigateAcademic, onNavigateGantt, panel = false }: { onNav
       }
     } catch (err) {
       console.error('[App] auto-sync failed:', syncKey, err);
+      setGcalSyncError(`"${content}" was not saved to Google Calendar: ${(err as any)?.message ?? err}`);
     } finally {
       pendingSyncRef.current.delete(syncKey);
     }
@@ -897,7 +903,8 @@ function Planner({ onNavigateAcademic, onNavigateGantt, panel = false }: { onNav
   const removeSyncedEvents = useCallback((keys: string[]) => {
     keys.forEach(key => {
       const info = syncedEvents[key];
-      if (info) deleteCalendarEvent(info.calendarId, info.eventId).catch(() => {});
+      if (info) deleteCalendarEvent(info.calendarId, info.eventId).catch(err =>
+        setGcalSyncError(`An event was removed here but not from Google Calendar: ${err?.message ?? err}`));
     });
     setSyncedEvents(prev => {
       const next = { ...prev };
@@ -1152,13 +1159,47 @@ function Planner({ onNavigateAcademic, onNavigateGantt, panel = false }: { onNav
       return next;
     });
     setTimes(start, end);
-    updateCalendarEvent(ev.calendarId, ev.id, start, Math.round((new Date(end).getTime() - new Date(start).getTime()) / 60_000))
-      .catch(err => {
+    return updateCalendarEvent(ev.calendarId, ev.id, start, Math.round((new Date(end).getTime() - new Date(start).getTime()) / 60_000))
+      .then(() => {}, err => {
         console.error('[App] failed to edit busy event time:', err);
         setTimes(ev.start, ev.end);
         alert(`שינוי שעת האירוע ביומן נכשל: ${err?.message ?? err}`);
       });
   }, []);
+
+  // New name typed in the pencil popup: written to Google itself (R-2919), for
+  // the whole series when the event repeats.
+  const renameBusyEvent = useCallback(async (ev: GCalBusyEvent, title: string) => {
+    const sameEvent = (e: GCalBusyEvent) => e.calendarId === ev.calendarId
+      && (e.id === ev.id || (!!ev.recurringEventId && e.recurringEventId === ev.recurringEventId));
+    try {
+      await renameEventOrSeries(ev.calendarId, ev.id, ev.recurringEventId, title);
+    } catch (err: any) {
+      console.error('[App] failed to rename busy event:', err);
+      const msg = String(err?.message ?? err);
+      // Someone else's event: Google refuses, so the name is kept here only.
+      if (/organizer|forbidden|permission|writer/i.test(msg)) {
+        setTitleOverride(ev.title, title);
+        setBusyEventsByDay(prev => ({ ...prev }));
+        setGcalSyncError(`Google doesn't let you rename "${ev.title}" (someone else's event), so the new name shows only here.`);
+      } else {
+        alert(`שינוי שם האירוע ביומן נכשל: ${msg}`);
+      }
+      return;
+    }
+    // A copy of the same meeting on another calendar keeps its old title. Show
+    // it under the new name too, so it is still recognised as a copy and hidden.
+    const all = Object.values(busyEventsByDay).flat();
+    const shownTitle = (e: GCalBusyEvent) => getDisplayTitle(e.title, e.translatedTitle ?? e.title);
+    const at = (iso: string) => new Date(iso).getTime();
+    const mine = all.filter(sameEvent);
+    all.filter(e => !sameEvent(e) && mine.some(m => at(m.start) === at(e.start) && at(m.end) === at(e.end) && sameTitle(shownTitle(m), shownTitle(e))))
+      .forEach(e => setTitleOverride(e.title, title));
+    // An older display-only name saved for this exact text must not hide the real one.
+    setTitleOverride(title, '');
+    setBusyEventsByDay(prev => Object.fromEntries(Object.entries(prev).map(([dayId, events]) =>
+      [dayId, events.map(e => sameEvent(e) ? { ...e, title, translatedTitle: undefined } : e)])));
+  }, [busyEventsByDay]);
 
   // Reassign a real Google Calendar event (synced in, not created here) to a
   // different one of her calendars — previously only app-created tasks had
@@ -2076,6 +2117,7 @@ function Planner({ onNavigateAcademic, onNavigateGantt, panel = false }: { onNav
                 onDeleteBusyEvent={deleteBusyEvent}
                 onResizeBusyEvent={resizeBusyEvent}
                 onEditBusyEventTime={editBusyEventTime}
+                onRenameBusyEvent={renameBusyEvent}
                 onSetBusyEventCalendar={moveBusyEventCalendar}
                 onQuickAdd={addScheduledTask}
               />
