@@ -271,6 +271,15 @@ export function WeekCalendarGrid({
             ];
             const layout = layoutOverlaps(intervals);
 
+            // Only the background card of a cluster can be covered (the short ones sit on
+            // top of it). Its tag moves up when one of them reaches its bottom strip.
+            const coveredBottom = (id: string) => {
+              const own = layout.get(id)?.isPrimary ? intervals.find(i => i.id === id) : undefined;
+              if (!own) return false;
+              const stripStart = own.endMin - 28 / pxPerMinute;
+              return intervals.some(i => i.id !== id && i.startMin < own.endMin && i.endMin > stripStart);
+            };
+
             return (
               <div key={day.id} className={`${days.length === 1 ? 'flex-1 min-w-[240px] max-w-[640px]' : 'flex-1 min-w-[104px]'} ${isToday ? 'bg-[#FBF5F1]' : ''}`}>
                 <div className={`h-[44px] flex items-center justify-center gap-1.5 sticky top-0 z-20 ${isToday ? 'bg-[#F1DDD3]' : 'bg-[#F6F0EB]'}`}>
@@ -301,6 +310,7 @@ export function WeekCalendarGrid({
                       <GCalBusyBlock
                         key={ev.id}
                         event={ev}
+                        tagOnTop={coveredBottom(`busy_${ev.id}`)}
                         top={top}
                         height={height}
                         left={`calc(${leftPct}% + 2px)`}
@@ -330,6 +340,7 @@ export function WeekCalendarGrid({
                       <CalendarTaskBlock
                         key={task.id}
                         task={task}
+                        tagOnTop={coveredBottom(task.id)}
                         top={top}
                         height={height}
                         left={`calc(${leftPct}% + 2px)`}

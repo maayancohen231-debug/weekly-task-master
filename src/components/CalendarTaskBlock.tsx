@@ -17,6 +17,8 @@ const MIN_DURATION_MINUTES = 15;
 const RESIZE_SNAP_MINUTES = 15;
 
 interface CalendarTaskBlockProps {
+  /** Another card covers the bottom of this one. */
+  tagOnTop?: boolean;
   task: Task;
   top: number;
   height: number;
@@ -53,6 +55,7 @@ export function CalendarTaskBlock({
   task, top, height, left, width, onDelete, onDuplicate, onEdit, onSetColor, onResize, calendars, onSetCalendar,
   learnedCalendarKeywords, isSynced = false, syncedEvent, isOverlay = false, zIndex = 5, pxPerMinute = BASE_PX_PER_MINUTE,
   hasOverlappingSecondary = false, isEditing = false, onOpenEdit,
+  tagOnTop,
 }: CalendarTaskBlockProps) {
   const calendarPicker = usePortalPosition();
   const showEditForm = isEditing;
@@ -237,6 +240,7 @@ export function CalendarTaskBlock({
         tag={tag}
         startLabel={task.startTime}
         height={displayHeight}
+        tagOnTop={tagOnTop}
         icons={<>
           {task.isDaily && <Repeat size={10} className="inline mr-1 -mt-0.5 opacity-60" />}
           {task.isWeekly && <Repeat1 size={10} className="inline mr-1 -mt-0.5 opacity-60" />}

@@ -17,6 +17,8 @@ const MIN_DURATION_MINUTES = 15;
 const RESIZE_SNAP_MINUTES = 15;
 
 interface GCalBusyBlockProps {
+  /** Another card covers the bottom of this one. */
+  tagOnTop?: boolean;
   event: GCalBusyEvent;
   top: number;
   height: number;
@@ -40,7 +42,7 @@ function formatEventTime(iso: string): string {
 }
 
 export function GCalBusyBlock({
-  event, top, height, left, width, zIndex = 5, onDelete, onResize, onEditTime, onRename, calendars, onSetCalendar, isOverlay = false, pxPerMinute = BASE_PX_PER_MINUTE,
+  event, top, height, left, width, zIndex = 5, onDelete, onResize, onEditTime, onRename, calendars, onSetCalendar, isOverlay = false, pxPerMinute = BASE_PX_PER_MINUTE, tagOnTop,
   hasOverlappingSecondary = false,
 }: GCalBusyBlockProps) {
   const [resizeDeltaPx, setResizeDeltaPx] = useState<number | null>(null);
@@ -188,7 +190,7 @@ export function GCalBusyBlock({
       }`}
       style={{ ...style, ...(isOverlay ? { backgroundColor: '#FFFFFF', border: '1px solid #9E5F4E' } : {}) }}
     >
-      <EventCardBody title={cardTitle} hasTitle={!!displayTitle} tag={tag} startLabel={startLabel} height={displayHeight} />
+      <EventCardBody title={cardTitle} hasTitle={!!displayTitle} tag={tag} startLabel={startLabel} height={displayHeight} tagOnTop={tagOnTop} />
       {!isOverlay && (
         <div className="absolute top-0.5 right-0.5 flex items-center gap-0.5 opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100">
           {!ro && calendars && calendars.length > 0 && onSetCalendar && (
