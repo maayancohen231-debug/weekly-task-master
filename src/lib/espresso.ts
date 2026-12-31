@@ -83,9 +83,9 @@ export interface EventTag { label: string; bg: string; fg: string }
 
 const NAMED_TAGS = {
   Punct: { label: 'Punct', bg: '#FAE28C', fg: '#4F3B00' },
-  Duvdevan: { label: 'Duvdevan', bg: '#F3B5AE', fg: '#701414' },
+  Duvdevan: { label: 'Duvdevan', bg: '#F59A92', fg: '#5E0F0F' },
   Call: { label: 'Call', bg: '#BFE3EE', fg: '#123F4E' },
-  Shabbat: { label: 'Shabbat', bg: '#EBD5DC', fg: '#6A2C43' },
+  Shabbat: { label: 'Shabbat', bg: '#F9C9DE', fg: '#6A1C43' },
 } satisfies Record<string, EventTag>;
 
 const TAG_BY_CALENDAR: Array<[keyof typeof NAMED_TAGS, RegExp]> = [
@@ -95,20 +95,50 @@ const TAG_BY_CALENDAR: Array<[keyof typeof NAMED_TAGS, RegExp]> = [
   ['Call', /\bcalls?\b|שיחה/i],
 ];
 
-/** Tag colours of every other calendar, by category. */
-const CATEGORY_TAG_COLORS: Record<EspressoCategory, { bg: string; fg: string }> = {
-  punct: NAMED_TAGS.Punct,
-  duvdevan: NAMED_TAGS.Duvdevan,
-  studies: { bg: '#D6E0EC', fg: '#28415F' },
-  friends: { bg: '#E3D9EC', fg: '#4B2F66' },
-  trips: { bg: '#CFE3E1', fg: '#1F4A47' },
-  personal: { bg: '#C5E3BF', fg: '#1D4420' },
-};
+/**
+ * Every other calendar has a colour of its own (R-2936), no grey. Matched by
+ * calendar name, first match wins, so the specific names come first.
+ */
+const CALENDAR_COLORS: Array<[RegExp, { bg: string; fg: string }]> = [
+  [/busy era/i, { bg: '#BFE3B4', fg: '#1D4420' }],
+  [/fitness/i, { bg: '#C9E84F', fg: '#3C4700' }],
+  [/personal growth/i, { bg: '#8FDDBB', fg: '#0D4630' }],
+  [/psycholog/i, { bg: '#9CC0F7', fg: '#12305F' }],
+  [/army mentors/i, { bg: '#1F7A5C', fg: '#FFFFFF' }],
+  [/techtroop/i, { bg: '#1B2F6B', fg: '#FFFFFF' }],
+  [/fauda/i, { bg: '#AD4F17', fg: '#FFFFFF' }],
+  [/mindwell/i, { bg: '#7450C4', fg: '#FFFFFF' }],
+  [/service time/i, { bg: '#5B7326', fg: '#FFFFFF' }],
+  [/חוסן/, { bg: '#B8307F', fg: '#FFFFFF' }],
+  [/חגים|holidays in/i, { bg: '#E58AD0', fg: '#4A0D3C' }],
+  [/availability/i, { bg: '#0F7285', fg: '#FFFFFF' }],
+  [/friends/i, { bg: '#CDB0F2', fg: '#45256B' }],
+  [/\bfam/i, { bg: '#FBBE85', fg: '#5C2C00' }],
+  [/trips/i, { bg: '#7FDDE0', fg: '#0B4346' }],
+  [/studies/i, { bg: '#2A66D0', fg: '#FFFFFF' }],
+];
+
+/** For a calendar added later: picked by its name, so it stays the same on every load. */
+const SPARE_COLORS = [
+  { bg: '#8C2F39', fg: '#FFFFFF' },
+  { bg: '#4B2E83', fg: '#FFFFFF' },
+  { bg: '#0B5D1E', fg: '#FFFFFF' },
+  { bg: '#C9A400', fg: '#2E2500' },
+  { bg: '#FF8A5C', fg: '#4A1700' },
+];
+
+function calendarColors(calendarName: string): { bg: string; fg: string } {
+  for (const [re, colors] of CALENDAR_COLORS) if (re.test(calendarName)) return colors;
+  if (calendarName.includes('@')) return CALENDAR_COLORS[0][1]; // her main calendar, unnamed
+  let hash = 0;
+  for (const ch of calendarName.trim()) hash = (hash * 31 + ch.codePointAt(0)!) >>> 0;
+  return SPARE_COLORS[hash % SPARE_COLORS.length];
+}
 
 const PREFIX_RE = /^\s*(punct|duvdevan)\s*(?:\/\/|:)\s*/i;
 
 function calendarTag(calendarName: string): EventTag {
-  const { bg, fg } = CATEGORY_TAG_COLORS[categoryOf(calendarName)];
+  const { bg, fg } = calendarColors(calendarName);
   // Google names the main calendar after its email address.
   const name = calendarName.includes('@') ? '' : calendarName.replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').trim();
   return { label: name || 'Personal', bg, fg };
