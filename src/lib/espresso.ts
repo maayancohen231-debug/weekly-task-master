@@ -19,10 +19,10 @@ export interface CategoryStyle {
 
 export const ESPRESSO_CATEGORIES: CategoryStyle[] = [
   { id: 'duvdevan', label: 'Duvdevan', bg: '#D9574C', fg: '#FFFFFF' },
-  { id: 'studies', label: 'Studies', bg: '#E6D7C3', fg: '#3A241C' },
-  { id: 'personal', label: 'Personal', bg: '#EFE8DC', fg: '#3A241C', ring: '#DDD0BC' },
-  { id: 'friends', label: 'Friends & family', bg: '#916549', fg: '#FFFFFF' },
-  { id: 'trips', label: 'Trips & travel', bg: '#59392D', fg: '#FFFFFF' },
+  { id: 'studies', label: 'Studies', bg: '#7FA6D6', fg: '#1B3350' },
+  { id: 'personal', label: 'Personal', bg: '#7DB87A', fg: '#1D4420' },
+  { id: 'friends', label: 'Friends & family', bg: '#A98BC9', fg: '#331C4A' },
+  { id: 'trips', label: 'Trips & travel', bg: '#5FB3AD', fg: '#123E3B' },
   { id: 'punct', label: 'PUNCT', bg: '#F2CB45', fg: '#4F3B00' },
 ];
 
@@ -84,7 +84,7 @@ export interface EventTag { label: string; bg: string; fg: string }
 const NAMED_TAGS = {
   Punct: { label: 'Punct', bg: '#FAE28C', fg: '#4F3B00' },
   Duvdevan: { label: 'Duvdevan', bg: '#F3B5AE', fg: '#701414' },
-  Call: { label: 'Call', bg: '#D5E0CF', fg: '#2F4A2A' },
+  Call: { label: 'Call', bg: '#BFE3EE', fg: '#123F4E' },
   Shabbat: { label: 'Shabbat', bg: '#EBD5DC', fg: '#6A2C43' },
 } satisfies Record<string, EventTag>;
 
@@ -102,7 +102,7 @@ const CATEGORY_TAG_COLORS: Record<EspressoCategory, { bg: string; fg: string }> 
   studies: { bg: '#D6E0EC', fg: '#28415F' },
   friends: { bg: '#E3D9EC', fg: '#4B2F66' },
   trips: { bg: '#CFE3E1', fg: '#1F4A47' },
-  personal: { bg: '#EAE4DD', fg: '#4A3F37' },
+  personal: { bg: '#C5E3BF', fg: '#1D4420' },
 };
 
 const PREFIX_RE = /^\s*(punct|duvdevan)\s*(?:\/\/|:)\s*/i;
